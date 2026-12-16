@@ -23,13 +23,16 @@ export const DEFAULTS = Object.freeze({
   loans: [],            // [{ label, monthly, monthsLeft }] installments already being paid today
 });
 
-// Typical Thai terms per purchase kind. Car finance quotes a flat rate (interest on the full principal for the whole term);
-// home loans and personal loans quote an effective (reducing-balance) rate.
-export const FINANCE_PRESETS = Object.freeze({
-  home: { downPct: 10, ratePct: 6, years: 30, flat: false },
-  car: { downPct: 15, ratePct: 2.5, years: 7, flat: true },
-  other: { downPct: 0, ratePct: 15, years: 3, flat: false },
+// Purchase kinds only decide HOW interest is computed. No default numbers: the person types down payment, rate and term
+// (later, a bank connection can supply its real rates). Car finance quotes a flat rate (interest on the full principal for
+// the whole term); home loans and personal loans quote an effective (reducing-balance) rate.
+export const FINANCE_KINDS = Object.freeze({
+  home: { flat: false },
+  car: { flat: true },
+  other: { flat: false },
 });
+export const emptyFinance = (kind) => ({ downPct: null, ratePct: null, years: null, flat: !!FINANCE_KINDS[kind]?.flat });
+export const financeComplete = (f) => !!f && [f.downPct, f.ratePct, f.years].every((v) => Number.isFinite(v)) && f.years > 0;
 
 /** Loan arithmetic for one financed purchase. All amounts nominal baht. */
 export function loanTerms({ price, downPct = 0, ratePct = 0, years = 1, flat = false }) {
@@ -77,12 +80,8 @@ export function normalize(raw) {
     .map((g) => {
       const out = { age: Math.round(num(g.age, n.age)), amount: Math.max(0, num(g.amount, 0)), label: g.label || '', kind: g.kind || 'cash' };
       if (g.finance && typeof g.finance === 'object') {
-        out.finance = {
-          downPct: clamp(num(g.finance.downPct, 0), 0, 100),
-          ratePct: clamp(num(g.finance.ratePct, 0), 0, 60),
-          years: clamp(num(g.finance.years, 1), 0.25, 40),
-          flat: !!g.finance.flat,
-        };
+        const f = g.finance, opt = (v, lo, hi) => (v !== null && v !== '' && Number.isFinite(+v) ? clamp(+v, lo, hi) : null);
+        out.finance = { downPct: opt(f.downPct, 0, 100), ratePct: opt(f.ratePct, 0, 60), years: opt(f.years, 0.25, 40), flat: !!f.flat };
       }
       return out;
     })
@@ -134,6 +133,7 @@ export function project(raw, scenario = 'base') {
   const addInstallment = (from, count, amount) => { for (let k = 0; k < count; k++) { const idx = from + k; if (idx >= 1 && idx <= months) installments[idx] += amount; } };
   for (const g of p.goals) {
     const m = (g.age - p.age) * 12;
+    if (g.finance && !financeComplete(g.finance)) continue; // not enough information yet: no effect until the person fills it in
     if (g.finance) {
       const terms = loanTerms({ price: g.amount, ...g.finance });
       goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + terms.down);
@@ -246,6 +246,6 @@ export function summarize(raw) {
     expenseCut: solveExpenseCut(p),
     surplus: p.income - p.expense,
     installmentNow: p.loans.reduce((t, l) => t + l.monthly, 0),
-    goalTerms: p.goals.map((g) => (g.finance ? loanTerms({ price: g.amount, ...g.finance }) : null)),
+    goalTerms: p.goals.map((g) => (financeComplete(g.finance) ? loanTerms({ price: g.amount, ...g.finance }) : null)),
   };
 }

@@ -1,6 +1,6 @@
 // Money Easy Planner: two steps. 1) น้องเติม asks for six numbers (plus any installments being paid). 2) the chart and what it means.
 import { CONFIG } from './config.js';
-import { DEFAULTS, summarize, project, loanTerms, FINANCE_PRESETS, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
+import { DEFAULTS, summarize, project, loanTerms, emptyFinance, financeComplete, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
 import { STR, makeFmt } from './i18n.js';
 import { drawChart, COLORS, SERIES } from './chart.js';
 import { ic } from './icons.js';
@@ -8,11 +8,11 @@ import { ic } from './icons.js';
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const BASIC_KEYS = ['age', 'retireAge', 'income', 'expense', 'savings', 'savingsRate', 'invest', 'growth'];
-const AMOUNT_KEYS = ['age', 'retireAge', 'income', 'expense', 'savings', 'invest']; // the customer must type these; rates come with a suggested value
+const AMOUNT_KEYS = ['age', 'retireAge', 'income', 'expense', 'savings', 'savingsRate', 'invest', 'growth']; // the customer types every one of these; nothing is prefilled
 const DETAIL_KEYS = ['inflation', 'salaryGrowth', 'retireSpendPct', 'endAge', 'pension', 'extraMonthly'];
 const URL_KEYS = { age: 'a', retireAge: 'r', income: 'i', expense: 'e', savings: 's', savingsRate: 'sr', invest: 'v', growth: 'g', inflation: 'inf', salaryGrowth: 'sg', retireSpendPct: 'rp', endAge: 'ea', pension: 'pn', extraMonthly: 'xm' };
 const RATE_KEYS = new Set(['savingsRate', 'growth', 'inflation', 'salaryGrowth']);
-const PLACEHOLDER = { age: '35', retireAge: '60', income: '40,000', expense: '25,000', savings: '200,000', invest: '100,000' };
+const PLACEHOLDER = { age: '35', retireAge: '60', income: '40,000', expense: '25,000', savings: '200,000', savingsRate: '1.5', invest: '100,000', growth: '6' };
 const GROUP_ICON = { you: 'user', monthly: 'wallet', savings: 'piggy', invest: 'sprout' };
 const KIND_ICON = { cash: 'coin', home: 'home', car: 'car', other: 'card' };
 const STORE_KEY = 'mep.plan.v2';
@@ -98,6 +98,7 @@ function bindField(root, key, onChange) {
 }
 // a small labelled input inside item rows; onChange gets the parsed number (or the raw string for text)
 function miniField(label, value, unit, { text = false, ph = '' } = {}) {
+  if (value === null || value === undefined || value === 'null' || value === '0' || value === 0) value = '';
   return `<div class="field"><label>${esc(label)}</label><div class="unit"><input ${text ? '' : 'inputmode="decimal"'} autocomplete="off" placeholder="${esc(ph)}" value="${esc(value)}">${unit ? `<span>${esc(unit)}</span>` : ''}</div></div>`;
 }
 function bindMini(input, onChange, { text = false, format = null } = {}) {
@@ -109,7 +110,7 @@ function bindMini(input, onChange, { text = false, format = null } = {}) {
 // ---------- installments being paid today ----------
 function loansHtml() {
   return state.plan.loans.map((l, i) => `<div class="item" data-i="${i}">
-    <div class="g3">${miniField(t.loans.label, l.label || '', '', { text: true, ph: t.loans.labelPh })}${miniField(t.loans.monthly, fmt.int(l.monthly), '฿')}${miniField(t.loans.yearsLeft, String(Math.round((l.monthsLeft / 12) * 10) / 10), t.years || 'yrs')}</div>
+    <div class="g3">${miniField(t.loans.label, l.label || '', '', { text: true, ph: t.loans.labelPh })}${miniField(t.loans.monthly, l.monthly > 0 ? fmt.int(l.monthly) : '', '฿')}${miniField(t.loans.yearsLeft, l.monthsLeft > 0 ? String(Math.round((l.monthsLeft / 12) * 10) / 10) : '', t.years || 'yrs')}</div>
     <div class="rowx"><span class="terms"></span><button class="x" type="button">${ic('trash')} ${esc(t.remove)}</button></div></div>`).join('');
 }
 function renderLoans(box, onChange) {
@@ -118,7 +119,7 @@ function renderLoans(box, onChange) {
     const l = state.plan.loans[+row.dataset.i];
     const [lbl, mon, yrs] = row.querySelectorAll('input');
     bindMini(lbl, (v) => { l.label = v; store(); }, { text: true });
-    bindMini(mon, (v) => { l.monthly = v; onChange(); }, { format: () => fmt.int(l.monthly) });
+    bindMini(mon, (v) => { l.monthly = v; onChange(); }, { format: () => (l.monthly > 0 ? fmt.int(l.monthly) : '') });
     bindMini(yrs, (v) => { l.monthsLeft = Math.round(v * 12); onChange(); });
     row.querySelector('.x').addEventListener('click', () => { state.plan.loans.splice(+row.dataset.i, 1); renderLoans(box, onChange); onChange(); });
   });
@@ -127,7 +128,9 @@ function renderLoans(box, onChange) {
 // ---------- big purchases ahead (cash or financed) ----------
 function goalTermsText(g) {
   const s = state.summary, free = s ? s.surplus - s.installmentNow : null;
+  if (!(g.amount > 0)) return { text: t.purchase.fillPrice, heavy: false };
   if (!g.finance) return { text: t.purchase.cashNote(fmt.money(g.amount)), heavy: false };
+  if (!financeComplete(g.finance)) return { text: t.purchase.fill, heavy: true };
   const tm = loanTerms({ price: g.amount, ...g.finance });
   let text = t.purchase.terms(fmt.money(tm.down), fmt.moneyFull(tm.monthly), g.finance.years, fmt.money(tm.totalInterest)), heavy = false;
   if (free !== null && tm.monthly > Math.max(0, free)) { heavy = true; text += ` · ${t.purchase.heavy(fmt.moneyFull(tm.monthly), fmt.moneyFull(Math.max(0, free)))}`; }
@@ -140,7 +143,7 @@ function goalsHtml() {
     const terms = goalTermsText(g);
     return `<div class="item" data-i="${i}">
       <div class="kinds">${kinds}</div>
-      <div class="g3">${miniField(t.purchase.age, String(g.age), t.years || 'yrs')}${miniField(t.purchase.price, fmt.int(g.amount), '฿')}${miniField(t.purchase.label, g.label || '', '', { text: true, ph: t.purchase.labelPh })}</div>
+      <div class="g3">${miniField(t.purchase.age, String(g.age), t.years || 'yrs')}${miniField(t.purchase.price, g.amount > 0 ? fmt.int(g.amount) : '', '฿')}${miniField(t.purchase.label, g.label || '', '', { text: true, ph: t.purchase.labelPh })}</div>
       ${f ? `<div class="g3">${miniField(t.purchase.down, String(f.downPct), '%')}${miniField(t.purchase.rate, String(f.ratePct), f.flat ? t.purchase.rateFlat : t.purchase.rateEff)}${miniField(t.purchase.years, String(f.years), t.years || 'yrs')}</div>` : ''}
       <div class="rowx"><span class="terms ${terms.heavy ? 'heavy' : ''}">${esc(terms.text)}</span><button class="x" type="button">${ic('trash')} ${esc(t.remove)}</button></div></div>`;
   }).join('');
@@ -152,14 +155,14 @@ function renderGoals(onChange) {
     const g = state.plan.goals[+row.dataset.i];
     row.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
       g.kind = b.dataset.kind;
-      if (g.kind === 'cash') delete g.finance; else g.finance = { ...FINANCE_PRESETS[g.kind] };
+      if (g.kind === 'cash') delete g.finance; else g.finance = emptyFinance(g.kind);
       onChange(); renderGoals(onChange);
     }));
     const inputs = row.querySelectorAll('input');
     const refreshTerms = () => { const tm = goalTermsText(g); const cur = row.querySelector('.terms'); cur.textContent = tm.text; cur.className = `terms ${tm.heavy ? 'heavy' : ''}`; };
     const change = (fn) => (v) => { fn(v); onChange(); refreshTerms(); };
     bindMini(inputs[0], change((v) => { g.age = v; }));
-    bindMini(inputs[1], change((v) => { g.amount = v; }), { format: () => fmt.int(g.amount) });
+    bindMini(inputs[1], change((v) => { g.amount = v; }), { format: () => (g.amount > 0 ? fmt.int(g.amount) : '') });
     bindMini(inputs[2], (v) => { g.label = v; store(); }, { text: true });
     if (g.finance) {
       bindMini(inputs[3], change((v) => { g.finance.downPct = v; }));
@@ -185,9 +188,9 @@ function renderStart() {
         <div id="loansStart" ${hasLoans ? '' : 'hidden'}><div class="subhead"><span class="small muted">${esc(t.loans.title)}</span></div><div id="loans"></div><button class="btn ghost sm" id="addLoan" type="button">${ic('plus')}${esc(t.loans.addShort)}</button></div>
         <button class="chip" id="showLoans" type="button" ${hasLoans ? 'hidden' : ''}>${ic('card')} ${esc(t.loans.add)}</button></div>
       <div class="fgroup"><h3><span class="ico-badge">${ic(GROUP_ICON.savings)}</span>${esc(t.groups.savings)}</h3>
-        <div class="grid g2">${fieldHtml('savings', { placeholder: PLACEHOLDER.savings, value: v('savings') })}${fieldHtml('savingsRate', { value: showNum('savingsRate', state.plan.savingsRate), hint: t.rateHint })}</div></div>
+        <div class="grid g2">${fieldHtml('savings', { placeholder: PLACEHOLDER.savings, value: v('savings') })}${fieldHtml('savingsRate', { placeholder: PLACEHOLDER.savingsRate, value: v('savingsRate'), hint: t.rateHint })}</div></div>
       <div class="fgroup"><h3><span class="ico-badge orange">${ic(GROUP_ICON.invest)}</span>${esc(t.groups.invest)}</h3>
-        <div class="grid g2">${fieldHtml('invest', { placeholder: PLACEHOLDER.invest, value: v('invest') })}${fieldHtml('growth', { value: showNum('growth', state.plan.growth), hint: t.growthHint })}</div></div>
+        <div class="grid g2">${fieldHtml('invest', { placeholder: PLACEHOLDER.invest, value: v('invest') })}${fieldHtml('growth', { placeholder: PLACEHOLDER.growth, value: v('growth'), hint: t.growthHint })}</div></div>
       <div class="actions"><button class="btn orange big" id="go" type="button">${ic('chartUp')}${esc(t.seeChart)}</button>
         <p class="tiny faint" style="text-align:center">${esc(t.privacy)}</p></div>
     </div>
@@ -196,7 +199,7 @@ function renderStart() {
   for (const k of BASIC_KEYS) bindField(root, k, () => { $('#go').disabled = !complete(); });
   $('#go').disabled = !complete();
   const loansBox = $('#loans');
-  const addLoan = () => { state.plan.loans.push({ label: '', monthly: 5000, monthsLeft: 36 }); renderLoans(loansBox, store); store(); loansBox.querySelector('.item:last-child input')?.focus(); };
+  const addLoan = () => { state.plan.loans.push({ label: '', monthly: 0, monthsLeft: 0 }); renderLoans(loansBox, store); store(); loansBox.querySelector('.item:last-child input')?.focus(); };
   renderLoans(loansBox, store);
   $('#showLoans').addEventListener('click', () => { state.loansOpen = true; $('#loansStart').hidden = false; $('#showLoans').hidden = true; if (!state.plan.loans.length) addLoan(); });
   $('#addLoan').addEventListener('click', addLoan);
@@ -282,9 +285,9 @@ function renderResult() {
   for (const k of DETAIL_KEYS) bindField(root, k, live);
   const loansBox = $('#loans');
   renderLoans(loansBox, live);
-  $('#addLoan').addEventListener('click', () => { state.plan.loans.push({ label: '', monthly: 5000, monthsLeft: 36 }); renderLoans(loansBox, live); live(); });
+  $('#addLoan').addEventListener('click', () => { state.plan.loans.push({ label: '', monthly: 0, monthsLeft: 0 }); renderLoans(loansBox, live); live(); });
   renderGoals(live);
-  $('#addGoal').addEventListener('click', () => { state.plan.goals.push({ age: Math.min(state.plan.age + 5, state.plan.endAge), amount: 500000, label: '', kind: 'cash' }); renderGoals(live); live(); });
+  $('#addGoal').addEventListener('click', () => { state.plan.goals.push({ age: Math.min(state.plan.age + 5, state.plan.endAge), amount: 0, label: '', kind: 'cash' }); renderGoals(live); live(); });
   $('#editBtn').addEventListener('click', () => { state.step = 'start'; store(); render(); window.scrollTo({ top: 0 }); });
   $('#shareBtn').addEventListener('click', onShare);
   $('#talkBtn').addEventListener('click', onTalk);

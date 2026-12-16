@@ -71,7 +71,7 @@ test('engine is fast enough for live redraw (3 scenarios + solvers < 50 ms)', ()
   assert.ok(performance.now() - t0 < 50);
 });
 
-import { loanTerms, FINANCE_PRESETS } from '../js/engine.js';
+import { loanTerms, FINANCE_KINDS, emptyFinance, financeComplete } from '../js/engine.js';
 
 test('loanTerms: flat vs reducing-balance, and zero down means a bigger loan', () => {
   const flat = loanTerms({ price: 800000, downPct: 15, ratePct: 2.5, years: 7, flat: true });
@@ -89,7 +89,7 @@ test('loanTerms: flat vs reducing-balance, and zero down means a bigger loan', (
 test('a financed purchase costs more over the plan than a cash one, but hurts less at purchase time', () => {
   const base = { ...DEFAULTS, savings: 1500000 };
   const cash = project({ ...base, goals: [{ age: 40, amount: 1000000, label: 'car' }] }, 'base');
-  const fin = project({ ...base, goals: [{ age: 40, amount: 1000000, label: 'car', finance: FINANCE_PRESETS.car }] }, 'base');
+  const fin = project({ ...base, goals: [{ age: 40, amount: 1000000, label: 'car', finance: { downPct: 15, ratePct: 2.5, years: 7, flat: FINANCE_KINDS.car.flat } }] }, 'base');
   const at = (r, a) => r.series.find((x) => x.age === a).total;
   assert.ok(at(fin, 41) > at(cash, 41));          // right after buying, the financed path keeps more money
   assert.ok(at(fin, 60) < at(cash, 60));          // but interest means less money later on
@@ -104,4 +104,12 @@ test('existing installments drain money until they end', () => {
   assert.ok(gap33 > 8000 * 36 * 0.95);
   assert.ok(gap40 > gap33);                        // the gap keeps compounding, never shrinks
   assert.equal(loan.installmentNow, 8000);
+});
+
+test('an incomplete financed purchase has no effect until all three numbers are typed', () => {
+  const plain = project(DEFAULTS, 'base');
+  const half = project({ ...DEFAULTS, goals: [{ age: 40, amount: 1000000, kind: 'car', finance: { ...emptyFinance('car'), ratePct: 3 } }] }, 'base');
+  assert.equal(half.atEnd, plain.atEnd);
+  assert.equal(financeComplete(emptyFinance('home')), false);
+  assert.equal(financeComplete({ downPct: 0, ratePct: 0, years: 5, flat: false }), true);
 });
