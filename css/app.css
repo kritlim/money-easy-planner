@@ -28,6 +28,8 @@ html { -webkit-font-smoothing: antialiased; text-size-adjust: 100%; }
 body { margin: 0; color: var(--ink); font: 15.5px/1.5 var(--font); min-height: 100vh;
   background: var(--sky-bottom) url("../media/sky.jpg") center top / cover no-repeat fixed; }
 @supports (-webkit-touch-callout: none) { body { background-attachment: scroll; } } /* iOS ignores fixed; keep it cheap */
+body.bg-photo { background-image: url("../media/sky-photo.jpg"); }
+body.bg-photo .card, body.bg-photo .hero { background: rgba(255,255,255,.94); }
 body.has-dock main { padding-bottom: calc(var(--dock-h) + env(safe-area-inset-bottom) + 12px); }
 h1, h2, h3 { margin: 0; line-height: 1.25; text-wrap: balance; font-weight: 600; }
 h1 { font-size: 24px; } h2 { font-size: 18px; } h3 { font-size: 15px; }

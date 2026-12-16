@@ -404,8 +404,14 @@ async function initLiff() {
 }
 
 // ---------- boot ----------
+function applyBackground(q) {
+  let bg = q.get('bg');
+  try { if (bg) localStorage.setItem('mep.bg', bg); else bg = localStorage.getItem('mep.bg'); } catch { /* ignore */ }
+  document.body.classList.toggle('bg-photo', bg === 'photo');
+}
 function boot() {
   const q = new URLSearchParams(location.search);
+  applyBackground(q);
   const fromUrl = planFromUrl(), stored = loadStored(), src = q.get('src') || '';
   if (fromUrl) { const { _lang, ...p } = fromUrl; state.plan = { ...DEFAULTS, ...p }; AMOUNT_KEYS.forEach((k) => state.entered.add(k)); state.step = 'result'; if (_lang === 'en' || _lang === 'th') state.lang = _lang; }
   else if (stored?.plan) { state.plan = { ...DEFAULTS, goals: [], loans: [], ...stored.plan }; (stored.entered || []).forEach((k) => state.entered.add(k)); if (stored.lang) state.lang = stored.lang; state.step = complete() && src !== 'richmenu' ? 'result' : 'start'; }
