@@ -26,6 +26,7 @@ const state = {
   liffReady: false,
   inClient: false,
   profileName: null,
+  foldOpen: false,
 };
 let t = STR.th, fmt = makeFmt('th'), geom = null;
 
@@ -158,7 +159,7 @@ function renderResult() {
     </div>
     <div class="tiles">${SERIES.map((k) => `<div class="tile" style="--c:${COLORS[k]}"><div class="k">${esc(t.series[k])}</div><div class="v num">${esc(fmt.money(s.atRetire[k]))}</div><div class="s">${esc(c.atAge(p.retireAge))}</div></div>`).join('')}</div>
     <div class="card"><div class="stack" id="notes">${cardsHtml()}</div></div>
-    <div class="card"><details class="fold" id="fold"><summary><span class="ico-badge">${ic('pencil')}</span>${esc(t.moreBtn)}</summary>
+    <div class="card"><details class="fold" id="fold" ${state.foldOpen ? 'open' : ''}><summary><span class="ico-badge">${ic('pencil')}</span>${esc(t.moreBtn)}</summary>
       <div class="stack" style="margin-top:14px">
         <div class="grid g2">${DETAIL_KEYS.map((k) => fieldHtml(k, { value: showNum(k, p[k]) })).join('')}</div>
         <h3 class="h-ic"><span class="ico-badge orange">${ic('flag')}</span>${esc(t.goalsTitle)}</h3>
@@ -173,6 +174,7 @@ function renderResult() {
       <p>${esc(t.disclaimer)}</p><p class="provider">${esc(t.provider(CONFIG.PROVIDER, CONFIG.SUPPORT_EMAIL))}</p></footer>
   </section>`;
 
+  $('#fold').addEventListener('toggle', () => { state.foldOpen = $('#fold').open; });
   const live = () => { recompute(); refreshResult(); store(); };
   for (const k of DETAIL_KEYS) bindField(root, k, live);
   renderGoals(live);

@@ -154,7 +154,7 @@ export const STR = {
       moveNone: 'Try lower expenses or a later retirement, then look again',
       moveFine: (amt, extra) => `Saving ${amt} more per month adds ${extra} by the end of the plan`,
     },
-    actions: { save: 'Save plan', saved: 'Saved', share: 'Share', talk: 'Talk to us', copied: 'Link copied', edit: 'Edit numbers', open: 'Open plan' },
+    actions: { save: 'Save plan', saved: 'Saved', share: 'Share', talk: 'Talk to us', copied: 'Link copied', edit: 'Edit', open: 'Open plan' },
     talkText: (s) => `Hi, I would like to talk about my money plan.\nAge ${s.params.age}, retire at ${s.params.retireAge}\nBase case: ${s.lastsTo.base === null ? 'lasts the whole plan' : 'runs out at ' + s.lastsTo.base}\n${s.fmt(s.atRetire.base)} at retirement`,
     shareTitle: 'My money plan',
     shareText: (s) => `My money plan: retire at ${s.params.retireAge} with ${s.fmt(s.atRetire.base)} in the base case. Try yours`,
