@@ -1,6 +1,22 @@
 export const STR = {
   th: {
     title: 'Money Easy Planner',
+    mascot: 'น้องเติม',
+    ask: 'สวัสดีครับ ผมน้องเติม บอกตัวเลข 6 ตัวนี้มาหน่อย เดี๋ยวผมวาดกราฟอนาคตเงินของคุณให้ดูเลย ไม่ต้องเป๊ะ ประมาณเอาได้ครับ',
+    askHello: (name) => `สวัสดีคุณ${name} ผมน้องเติม บอกตัวเลข 6 ตัวนี้มาหน่อย เดี๋ยวผมวาดกราฟอนาคตเงินของคุณให้ดูเลย`,
+    verdict: {
+      cheer: (age, end) => `เยี่ยมเลย! ตามกรณีฐาน เงินของคุณพอใช้ไปเกินอายุ ${end} เลยนะ ลองดูว่าถ้าฝากออมล้วนจะต่างแค่ไหน`,
+      think: (age, end) => `ใกล้แล้วครับ กรณีฐานเงินพอถึงอายุ ${age} ยังขาดอีกนิดถึงจะถึง ${end} ลองดู "ขยับหนึ่งอย่าง" ด้านล่างนะ`,
+      worry: (age, end) => `ต้องช่วยกันหน่อยครับ กรณีฐานเงินจะหมดตอนอายุ ${age} แต่ไม่ต้องกังวล ผมมีทางออกให้ด้านล่าง`,
+      happy: () => 'นี่คือกราฟของคุณครับ',
+    },
+    groups: { you: 'เกี่ยวกับคุณ', monthly: 'รายเดือนตอนนี้', savings: 'เงินออม (ฝากธนาคาร)', invest: 'เงินลงทุน (กองทุน หุ้น PVD)' },
+    rateHint: 'ค่าแนะนำ ปรับได้',
+    growthHint: 'ประมาณผลตอบแทนที่คาดต่อปี',
+    seeChart: 'ดูกราฟของฉัน',
+    privacy: 'ตัวเลขเก็บไว้ในเครื่องของคุณเท่านั้น',
+    chartAria: 'กราฟเงินสะสมตามอายุ 3 กรณี',
+
     tagline: 'ใส่ตัวเลข 6 ตัว แล้วดูอนาคตเงินของคุณทันที',
     hello: (name) => `สวัสดี ${name}`,
     headline: 'เงินของคุณจะพอใช้ถึงอายุ',
@@ -38,6 +54,7 @@ export const STR = {
     remove: 'ลบ',
     cards: {
       retireTitle: (age) => `วันที่คุณอายุ ${age}`,
+      atAge: (age) => `ตอนอายุ ${age}`,
       retireBody: (best, base, cash) => `กรณีฐานคุณจะมี ${base} · ดีที่สุด ${best} · ถ้าฝากออมล้วน ${cash}`,
       gapTitle: 'สิ่งที่กราฟบอก',
       gapShort: (runOut, end, yrs) => `กรณีฐาน เงินหมดตอนอายุ ${runOut} ก่อนถึงเป้า ${end} อยู่ ${yrs} ปี`,
@@ -50,7 +67,7 @@ export const STR = {
       moveNone: 'ลองลดรายจ่าย หรือเลื่อนอายุเกษียณ แล้วดูกราฟอีกครั้ง',
       moveFine: (amt, extra) => `ถ้าออมเพิ่มเดือนละ ${amt} ตอนอายุปลายแผนคุณจะมีเพิ่มอีก ${extra}`,
     },
-    actions: { save: 'บันทึกแผน', saved: 'บันทึกแล้ว', share: 'แชร์แผนนี้', talk: 'คุยกับทีม', copied: 'คัดลอกลิงก์แล้ว' },
+    actions: { save: 'บันทึกแผน', saved: 'บันทึกแล้ว', share: 'แชร์', talk: 'คุยกับทีม', copied: 'คัดลอกลิงก์แล้ว', edit: 'แก้ตัวเลข', open: 'เปิดแผน' },
     talkText: (s) => `สวัสดีครับ/ค่ะ อยากปรึกษาแผนการเงิน\nอายุ ${s.params.age} เกษียณ ${s.params.retireAge}\nกรณีฐาน: ${s.lastsTo.base === null ? 'เงินพอตลอดแผน' : 'เงินหมดตอนอายุ ' + s.lastsTo.base}\nตอนเกษียณมี ${s.fmt(s.atRetire.base)}`,
     shareTitle: 'แผนเงินของฉัน',
     shareText: (s) => `แผนเงินของฉัน: เกษียณ ${s.params.retireAge} กรณีฐานมี ${s.fmt(s.atRetire.base)} ลองทำของคุณดู`,
@@ -69,6 +86,22 @@ export const STR = {
   },
   en: {
     title: 'Money Easy Planner',
+    mascot: 'Nong Term',
+    ask: 'Hi, I am Nong Term. Give me these six numbers and I will draw your money future right away. Rough numbers are fine.',
+    askHello: (name) => `Hi ${name}, I am Nong Term. Give me these six numbers and I will draw your money future right away.`,
+    verdict: {
+      cheer: (age, end) => `Great! In the base case your money lasts beyond age ${end}. See how different savings-only would be.`,
+      think: (age, end) => `Close. In the base case money lasts to ${age}, a little short of ${end}. Look at "One move" below.`,
+      worry: (age, end) => `We need to work on this. In the base case money runs out at ${age}. No panic, there are moves below.`,
+      happy: () => 'Here is your chart.',
+    },
+    groups: { you: 'About you', monthly: 'Each month today', savings: 'Savings (bank deposits)', invest: 'Investments (funds, stocks, PVD)' },
+    rateHint: 'suggested, change it',
+    growthHint: 'your expected return per year',
+    seeChart: 'Show my chart',
+    privacy: 'Your numbers stay on your device',
+    chartAria: 'Savings by age, three cases',
+
     tagline: 'Six numbers in, your money future out, instantly',
     hello: (name) => `Hi ${name}`,
     headline: 'Your money lasts until age',
@@ -106,6 +139,7 @@ export const STR = {
     remove: 'Remove',
     cards: {
       retireTitle: (age) => `When you are ${age}`,
+      atAge: (age) => `at age ${age}`,
       retireBody: (best, base, cash) => `Base case ${base} · best case ${best} · savings only ${cash}`,
       gapTitle: 'What the chart says',
       gapShort: (runOut, end, yrs) => `In the base case money runs out at ${runOut}, ${yrs} years short of ${end}`,
@@ -118,7 +152,7 @@ export const STR = {
       moveNone: 'Try lower expenses or a later retirement, then look again',
       moveFine: (amt, extra) => `Saving ${amt} more per month adds ${extra} by the end of the plan`,
     },
-    actions: { save: 'Save plan', saved: 'Saved', share: 'Share this plan', talk: 'Talk to the team', copied: 'Link copied' },
+    actions: { save: 'Save plan', saved: 'Saved', share: 'Share', talk: 'Talk to us', copied: 'Link copied', edit: 'Edit numbers', open: 'Open plan' },
     talkText: (s) => `Hi, I would like to talk about my money plan.\nAge ${s.params.age}, retire at ${s.params.retireAge}\nBase case: ${s.lastsTo.base === null ? 'lasts the whole plan' : 'runs out at ' + s.lastsTo.base}\n${s.fmt(s.atRetire.base)} at retirement`,
     shareTitle: 'My money plan',
     shareText: (s) => `My money plan: retire at ${s.params.retireAge} with ${s.fmt(s.atRetire.base)} in the base case. Try yours`,
@@ -145,6 +179,7 @@ export function makeFmt(lang) {
   return {
     money(v) {
       const a = Math.abs(v);
+      if (a >= 1e7) return `฿${nf1.format(v / 1e6)} ${t.unitM}`;
       if (a >= 1e6) return `฿${nf2.format(v / 1e6)} ${t.unitM}`;
       if (lang === 'th' && a >= 1e5) return `฿${nf1.format(v / 1e5)} ${t.unitK}`;
       if (lang === 'en' && a >= 1e4) return `฿${nf0.format(v / 1e3)}${t.unitK}`;

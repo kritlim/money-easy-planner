@@ -1,9 +1,9 @@
 // Three-line projection chart on a canvas. Follows the dataviz rules:
 // 2px lines, one y axis, recessive grid, legend + direct end labels, crosshair tooltip.
 export const SERIES = ['best', 'base', 'cash'];
-export const COLORS = { best: '#B97A00', base: '#0E8A6B', cash: '#4A3AA7' }; // validated, light surface
+export const COLORS = { best: '#e07010', base: '#0b5fb5', cash: '#17895c' }; // validated against the white card (dataviz validator, all checks pass)
 
-const INK = '#12332B', INK2 = '#4A6159', MUTED = '#8AA09A', GRID = '#DCE8E3', ZONE = 'rgba(14,138,107,0.06)';
+const INK = '#1d1d1f', INK2 = '#6b6f76', MUTED = '#9a9ea6', GRID = 'rgba(20,30,50,0.09)', ZONE = 'rgba(245,130,32,0.07)';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -23,7 +23,7 @@ function niceStep(range, target = 4) {
 /**
  * Draws the chart. Returns geometry so the caller can map pointer x -> age.
  */
-export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Bai Jamjuree' }) {
+export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Prompt' }) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
@@ -63,15 +63,15 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
     ctx.fillText(fmt.axis(v), x1 + 6, y);
   }
   // baseline
-  ctx.strokeStyle = '#B9CCC5'; ctx.beginPath(); ctx.moveTo(x0, Math.round(Y(0)) + 0.5); ctx.lineTo(x1, Math.round(Y(0)) + 0.5); ctx.stroke();
+  ctx.strokeStyle = 'rgba(20,30,50,0.16)'; ctx.beginPath(); ctx.moveTo(x0, Math.round(Y(0)) + 0.5); ctx.lineTo(x1, Math.round(Y(0)) + 0.5); ctx.stroke();
 
   // x labels: start, retire, end
   ctx.fillStyle = INK2; ctx.textBaseline = 'top'; ctx.font = `11px "${font}", system-ui, sans-serif`;
   ctx.textAlign = 'left'; ctx.fillText(String(aMin), x0, y1 + 8);
   ctx.textAlign = 'right'; ctx.fillText(String(aMax), x1, y1 + 8);
-  ctx.textAlign = 'center'; ctx.fillStyle = COLORS.base;
+  ctx.textAlign = 'center'; ctx.fillStyle = '#dc6f10';
   ctx.fillText(`${labels.retireMarker} ${params.retireAge}`, Math.min(Math.max(xr, x0 + 30), x1 - 30), y1 + 8);
-  ctx.setLineDash([3, 3]); ctx.strokeStyle = '#8FBFB1';
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(245,130,32,0.6)';
   ctx.beginPath(); ctx.moveTo(Math.round(xr) + 0.5, y0); ctx.lineTo(Math.round(xr) + 0.5, y1); ctx.stroke();
   ctx.setLineDash([]);
 

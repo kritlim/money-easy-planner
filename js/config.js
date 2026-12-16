@@ -14,8 +14,8 @@ export const CONFIG = {
 
   // Where we want people to go after they see their plan.
   DESTINATION: {
-    th: 'เปิดบัญชีออมและลงทุนกับ Moneyeasypeasy',
-    en: 'Open a savings & investment account with Moneyeasypeasy',
+    th: 'เริ่มออมและลงทุนกับเรา',
+    en: 'Start saving & investing with us',
     url: 'https://line.me/R/ti/p/@958wogxa',
   },
 

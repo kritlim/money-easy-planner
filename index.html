@@ -4,70 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Money Easy Planner</title>
-<meta name="description" content="ใส่ตัวเลข 6 ตัว แล้วดูอนาคตเงินของคุณทันที: กรณีดีที่สุด กรณีฐาน และฝากออมอย่างเดียว">
-<meta name="theme-color" content="#F1F7F4">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Pridi:wght@400;500;600&family=Bai+Jamjuree:wght@400;500;600&display=swap" rel="stylesheet">
+<meta name="description" content="บอกตัวเลข 6 ตัว แล้วน้องเติมวาดกราฟอนาคตเงินของคุณให้: กรณีดีที่สุด กรณีฐาน และฝากออมล้วน">
+<meta name="theme-color" content="#f5f6f8">
+<link rel="icon" type="image/png" href="mascot/nong-term-face.png">
+<link rel="preload" as="image" href="mascot/nong-term-poster.png">
 <link rel="stylesheet" href="css/app.css">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="./" aria-label="Money Easy Planner">
-    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><rect x="2" y="2" width="24" height="24" rx="8" fill="#0E8A6B"/><path d="M7 19 L12 13 L16 16 L21 9" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="21" cy="9" r="2" fill="#F6C65B"/></svg>
-    <span>Money Easy Planner</span>
-  </a>
-  <button id="lang" class="lang" type="button" aria-label="Switch language">EN</button>
-</header>
-
-<main>
-  <section class="hero" aria-live="polite">
-    <p class="hello" id="hello" hidden></p>
-    <p class="hero-k" id="headline"></p>
-    <p class="hero-n"><span id="lastAge">–</span><span class="hero-unit" id="lastUnit"></span></p>
-    <p class="hero-sub" id="headlineSub"></p>
-    <div class="chart-wrap">
-      <canvas id="chart" role="img" aria-label="Projection chart"></canvas>
-      <div class="tip" id="tip" hidden></div>
-    </div>
-    <ul class="legend" id="legend"></ul>
-  </section>
-
-  <section class="panel">
-    <h2 id="basicsTitle"></h2>
-    <div class="grid" id="basics"></div>
-  </section>
-
-  <section class="cards" id="cards"></section>
-
-  <section class="panel">
-    <button class="more" id="moreBtn" type="button" aria-expanded="false"></button>
-    <div id="moreBody" hidden>
-      <div class="grid" id="detail"></div>
-      <h3 id="goalsTitle"></h3>
-      <div id="goals"></div>
-      <button class="ghost" id="addGoal" type="button"></button>
-    </div>
-  </section>
-
-  <section class="actions">
-    <button class="primary" id="destBtn" type="button"></button>
-    <div class="row">
-      <button class="ghost" id="saveBtn" type="button"></button>
-      <button class="ghost" id="shareBtn" type="button"></button>
-      <button class="ghost" id="talkBtn" type="button"></button>
-    </div>
-  </section>
-
-  <footer class="foot">
-    <h3 id="assumptionsTitle"></h3>
-    <ul id="assumptions"></ul>
-    <p class="disclaimer" id="disclaimer"></p>
-    <p class="provider" id="provider"></p>
-  </footer>
-</main>
+<header class="top"><div class="top-in">
+  <a class="brand" href="./"><img class="brand-face" src="mascot/nong-term-face.png" alt=""><span>Money Easy Planner</span></a>
+  <button id="lang" class="icon-btn" type="button" aria-label="Switch language">EN</button>
+</div></header>
+<main id="app"></main>
 <div class="toast" id="toast" role="status" hidden></div>
 <script type="module" src="js/app.js"></script>
 </body>
