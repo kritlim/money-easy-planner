@@ -4,6 +4,7 @@ import { DEFAULTS, summarize, project, loanTerms, emptyFinance, financeComplete,
 import { STR, makeFmt } from './i18n.js';
 import { drawChart, COLORS, SERIES } from './chart.js';
 import { ic } from './icons.js';
+import { hydrate3d, actor } from './mascot3d.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -19,7 +20,7 @@ const GROUPS = [
   { key: 'savings', icon: 'piggy', tone: 'mint', fields: ['savings', 'savingsRate'] },
   { key: 'invest', icon: 'sprout', tone: 'peach', fields: ['invest', 'growth'] },
 ];
-const TONE = { best: 'peach', base: 'lilac', cash: 'mint' };
+const TONE = { best: 'peach', base: 'mint', cash: 'sky' };
 const KIND_ICON = { cash: 'coin', home: 'home', car: 'car', other: 'card' };
 const STORE_KEY = 'mep.plan.v2', VIDEO_KEY = 'mep.video.seen';
 
@@ -153,11 +154,9 @@ function renderStart() {
     ${g.key === 'monthly' ? `<div id="loansStart" ${hasLoans ? '' : 'hidden'} style="margin-top:10px"><div class="subhead"><span class="small muted">${esc(t.loans.title)}</span></div><div id="loans"></div><button class="btn soft sm" id="addLoan" type="button">${ic('plus')}${esc(t.loans.addShort)}</button></div>
       <button class="chip" id="showLoans" type="button" ${hasLoans ? 'hidden' : ''} style="margin-top:10px">${ic('card')} ${esc(t.loans.add)}</button>` : ''}</div>`;
   root.innerHTML = `<section class="view">
-    <div class="welcome">
-      <img class="scene" src="media/welcome-scene.jpg" alt="" onerror="this.remove()"><div class="veil"></div>
-      <span class="ring a"></span><span class="dot"></span>
-      <div class="txt"><div class="who">${esc(t.mascot)}</div><div class="say">${esc(state.profileName ? t.askHello(state.profileName) : t.ask)}</div></div>
-      <img class="mascot" src="mascot/nong-term-poster.png" alt="">
+    <div class="welcome card">
+      <div class="port lg"><div class="m3d" data-frame="full" data-mood="happy"><img class="m3d-fallback" src="mascot/nong-term-poster.png" alt=""></div></div>
+      <div class="txt"><div class="who">${esc(t.mascot)}</div><div class="say" id="sayStart">${esc(state.profileName ? t.askHello(state.profileName) : t.ask)}</div></div>
     </div>
     <div class="card">
       ${GROUPS.map(groupHtml).join('')}
@@ -192,7 +191,7 @@ function heroHtml() {
   return `<div class="k">${esc(t.headline)}</div>
     <div class="n"><b id="lastAge">${last === null ? esc(t.beyond(p.endAge)) : Math.floor(last)}</b><span>${esc(t.years)}</span></div>
     <div class="s">${esc(t.atRetireLine(p.retireAge, ''))}<b>${esc(fmt.money(s.atRetire.base))}</b></div>
-    <div class="verdict"><img src="mascot/nong-term-poster.png" alt=""><p><b>${esc(t.mascot)}</b>${esc(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}</p></div>`;
+    <div class="verdict"><div class="port sm"><div class="m3d" data-frame="full" data-mood="${mood()}"><img class="m3d-fallback" src="mascot/nong-term-poster.png" alt=""></div></div><p><b>${esc(t.mascot)}</b><span id="sayResult">${esc(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}</span></p></div>`;
 }
 function tilesHtml() {
   const s = state.summary, p = s.params;
@@ -251,7 +250,6 @@ function renderResult() {
         <div id="goals"></div><button class="btn soft sm" id="addGoal" type="button">${ic('plus')}${esc(t.addGoal)}</button>
       </div></details></div>
     <div class="actions">
-      <button class="btn big" id="destBtn" type="button"><span>${esc(CONFIG.DESTINATION[state.lang])}</span><span class="go">${ic('route')}</span></button>
       <div class="row3"><button class="btn ghost" id="editBtn" type="button">${ic('pencil')}${esc(t.actions.edit)}</button><button class="btn ghost" id="shareBtn" type="button">${ic('globe')}${esc(t.actions.share)}</button><button class="btn ghost" id="talkBtn" type="button">${ic('chat')}${esc(t.actions.talk)}</button></div>
     </div>
     <footer class="foot"><h3>${esc(t.assumptionsTitle)}</h3><ul>${[...t.assumptions(p, BEST_CASE_BONUS, BUFFER_MONTHS), t.assumptionLoans].map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
@@ -270,14 +268,17 @@ function renderResult() {
   $('#editBtn').addEventListener('click', () => { state.step = 'start'; store(); render(); window.scrollTo({ top: 0 }); });
   $('#shareBtn').addEventListener('click', onShare);
   $('#talkBtn').addEventListener('click', onTalk);
-  $('#destBtn').addEventListener('click', () => openUrl(CONFIG.DESTINATION.url));
   bindChart(); paint();
   if (document.fonts?.ready) document.fonts.ready.then(() => paint());
   store();
 }
 function refreshResult() {
-  const s = state.summary;
-  const hero = $('#hero'); hero.innerHTML = heroHtml(); hero.classList.toggle('short', s.lastsTo.base !== null);
+  const s = state.summary, p = s.params, last = s.lastsTo.base;
+  const hero = $('#hero'); hero.classList.toggle('short', last !== null);
+  $('#lastAge').textContent = last === null ? t.beyond(p.endAge) : String(Math.floor(last));
+  $('#hero .s b').textContent = fmt.money(s.atRetire.base);
+  const say = $('#sayResult'), msg = t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge);
+  if (say.textContent !== msg) { say.textContent = msg; const a = actor(); a.mood(mood()); a.talk(Math.min(6000, 1200 + msg.length * 45)); }
   $('#tiles').innerHTML = tilesHtml();
   $('#cashflow').innerHTML = cashflowHtml();
   $('#notes').innerHTML = notesHtml();
@@ -375,7 +376,20 @@ function renderShell() {
   const vt = $('#videoTop'); vt.hidden = state.step !== 'result'; vt.innerHTML = ic('sparkle'); vt.title = t.video.btn;
 }
 function setLang(lang) { state.lang = lang; t = STR[lang]; fmt = makeFmt(lang); document.documentElement.lang = lang; store(); render(); }
-function render() { renderShell(); if (state.step === 'result') renderResult(); else renderStart(); }
+function renderDock() {
+  const dock = $('#dock');
+  if (state.step !== 'result') { dock.innerHTML = ''; document.body.classList.remove('has-dock'); return; }
+  dock.innerHTML = `<div class="dock-card"><button class="btn big" id="destBtn" type="button"><span>${esc(CONFIG.DESTINATION[state.lang])}</span><span class="go">${ic('route')}</span></button></div>`;
+  $('#destBtn').addEventListener('click', () => openUrl(CONFIG.DESTINATION.url));
+  document.body.classList.add('has-dock');
+}
+function render() {
+  renderShell();
+  if (state.step === 'result') renderResult(); else renderStart();
+  renderDock();
+  hydrate3d();
+  if (state.step === 'result') setTimeout(() => { const a = actor(); if (a.ready) { a.mood(mood()); } }, 400);
+}
 
 // ---------- LIFF ----------
 function liffIdForThisChannel() { const ch = new URLSearchParams(location.search).get('ch'); const ids = CONFIG.LIFF_IDS || {}; return ids[ch] || ids.published || ''; }

@@ -5,9 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Money Easy Planner</title>
 <meta name="description" content="บอกตัวเลข 6 ตัว แล้วน้องเติมวาดกราฟอนาคตเงินของคุณให้: กรณีดีที่สุด กรณีฐาน และฝากออมล้วน">
-<meta name="theme-color" content="#F4F3FA">
+<meta name="theme-color" content="#E6F2FB">
 <link rel="icon" type="image/png" href="mascot/nong-term-face.png">
 <link rel="preload" as="image" href="mascot/nong-term-poster.png">
+<link rel="preload" as="image" href="media/sky.jpg">
+<link rel="modulepreload" href="vendor/model-viewer.min.js">
 <link rel="stylesheet" href="css/app.css">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
 </head>
@@ -19,6 +21,7 @@
 </header>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" hidden></div>
+<div id="dock"></div>
 <div id="modalRoot"></div>
 <script type="module" src="js/app.js"></script>
 </body>

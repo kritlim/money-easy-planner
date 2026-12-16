@@ -1,9 +1,9 @@
 // Three-line projection chart on a canvas. Follows the dataviz rules:
 // 2px lines, one y axis, recessive grid, legend + direct end labels, crosshair tooltip.
 export const SERIES = ['best', 'base', 'cash'];
-export const COLORS = { best: '#e07010', base: '#6b5be6', cash: '#17895c' }; // validated against the white card (dataviz validator)
+export const COLORS = { best: '#e08a2e', base: '#1fa7a1', cash: '#7a6fd6' }; // Sky Pocket palette, validated (dataviz validator; contrast relief = legend labels)
 
-const INK = '#1c1b2e', INK2 = '#7b7a96', MUTED = '#abaac2', GRID = 'rgba(28,27,46,0.08)', ZONE = 'rgba(107,91,230,0.06)';
+const INK = '#15364f', INK2 = '#5f7e93', MUTED = '#8fa7b8', GRID = 'rgba(21,54,79,0.08)', ZONE = 'rgba(31,167,161,0.07)';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -75,9 +75,9 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
   ctx.fillStyle = INK2; ctx.textBaseline = 'top'; ctx.font = `11px "${font}", system-ui, sans-serif`;
   ctx.textAlign = 'left'; ctx.fillText(String(aMin), x0, y1 + 8);
   ctx.textAlign = 'right'; ctx.fillText(String(aMax), x1, y1 + 8);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#6b5be6';
+  ctx.textAlign = 'center'; ctx.fillStyle = '#1fa7a1';
   ctx.fillText(`${labels.retireMarker} ${params.retireAge}`, Math.min(Math.max(xr, x0 + 30), x1 - 30), y1 + 8);
-  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(107,91,230,0.55)';
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(31,167,161,0.6)';
   ctx.beginPath(); ctx.moveTo(Math.round(xr) + 0.5, y0); ctx.lineTo(Math.round(xr) + 0.5, y1); ctx.stroke();
   ctx.setLineDash([]);
 
@@ -85,7 +85,7 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
   {
     const ser = results.base.series;
     const grad = ctx.createLinearGradient(0, y0, 0, y1);
-    grad.addColorStop(0, 'rgba(107,91,230,0.18)'); grad.addColorStop(1, 'rgba(107,91,230,0)');
+    grad.addColorStop(0, 'rgba(31,167,161,0.18)'); grad.addColorStop(1, 'rgba(31,167,161,0)');
     ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
     ctx.beginPath(); ctx.moveTo(X(ser[0].age), Y(0));
     for (const r of ser) ctx.lineTo(X(r.age), Y(Math.min(top, Math.max(0, r.total))));
@@ -143,14 +143,14 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
     const r = results.base.series.find((q) => q.age === e.age); if (!r) continue;
     const x = X(e.age), y = Y(Math.max(0, r.total));
     ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
-    ctx.fillStyle = e.financed ? '#fff' : '#f58220'; ctx.fill();
-    ctx.lineWidth = 2; ctx.strokeStyle = '#f58220'; ctx.stroke();
+    ctx.fillStyle = e.financed ? '#fff' : '#e08a2e'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#e08a2e'; ctx.stroke();
     const label = String(e.label).slice(0, 10);
     const lw = ctx.measureText(label).width;
     let lx = Math.min(Math.max(x - lw / 2, x0), x1 - lw);
     if (lx < lastLx + 6) continue; // skip a label that would collide
     lastLx = lx + lw;
-    ctx.fillStyle = '#dc6f10'; ctx.textAlign = 'left';
+    ctx.fillStyle = '#b86a14'; ctx.textAlign = 'left';
     ctx.fillText(label, lx, y - 8);
   }
 
