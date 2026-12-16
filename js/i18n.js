@@ -1,0 +1,163 @@
+export const STR = {
+  th: {
+    title: 'Money Easy Planner',
+    tagline: 'ใส่ตัวเลข 6 ตัว แล้วดูอนาคตเงินของคุณทันที',
+    hello: (name) => `สวัสดี ${name}`,
+    headline: 'เงินของคุณจะพอใช้ถึงอายุ',
+    years: 'ปี',
+    beyond: (end) => `เกิน ${end}`,
+    headlineSub: (retireAge, money) => `กรณีฐาน · ตอนเกษียณอายุ ${retireAge} มีเงิน ${money}`,
+    series: { best: 'กรณีดีที่สุด', base: 'กรณีฐาน', cash: 'ฝากออมล้วน' },
+    lastsTo: (age) => (age === null ? 'พอตลอดแผน' : `หมดตอนอายุ ${Math.floor(age)}`),
+    retireMarker: 'เกษียณ',
+    tipAge: (a) => `อายุ ${a}`,
+    inputs: {
+      age: ['อายุตอนนี้', 'ปี'],
+      retireAge: ['อยากเกษียณตอนอายุ', 'ปี'],
+      income: ['รายได้ต่อเดือน', '฿'],
+      expense: ['รายจ่ายต่อเดือน', '฿'],
+      savings: ['เงินออมที่มี', '฿'],
+      savingsRate: ['ดอกเบี้ยเงินออม', '%/ปี'],
+      invest: ['เงินลงทุนที่มี', '฿'],
+      growth: ['ผลตอบแทนที่คาดไว้', '%/ปี'],
+      inflation: ['เงินเฟ้อ', '%/ปี'],
+      salaryGrowth: ['เงินเดือนขึ้น', '%/ปี'],
+      retireSpendPct: ['ใช้จ่ายหลังเกษียณ', '% ของวันนี้'],
+      endAge: ['วางแผนถึงอายุ', 'ปี'],
+      pension: ['บำนาญ/ประกันสังคม', '฿/เดือน'],
+      extraMonthly: ['ออมเพิ่มต่อเดือน', '฿'],
+    },
+    basicsTitle: 'ตัวเลข 6 ตัวของคุณ',
+    moreBtn: 'เพิ่มรายละเอียด',
+    lessBtn: 'ซ่อนรายละเอียด',
+    goalsTitle: 'ค่าใช้จ่ายก้อนใหญ่ในอนาคต',
+    goalAge: 'ตอนอายุ',
+    goalAmount: 'จำนวนเงิน',
+    goalLabel: 'เช่น ดาวน์บ้าน',
+    addGoal: 'เพิ่มรายการ',
+    remove: 'ลบ',
+    cards: {
+      retireTitle: (age) => `วันที่คุณอายุ ${age}`,
+      retireBody: (best, base, cash) => `กรณีฐานคุณจะมี ${base} · ดีที่สุด ${best} · ถ้าฝากออมล้วน ${cash}`,
+      gapTitle: 'สิ่งที่กราฟบอก',
+      gapShort: (runOut, end, yrs) => `กรณีฐาน เงินหมดตอนอายุ ${runOut} ก่อนถึงเป้า ${end} อยู่ ${yrs} ปี`,
+      gapOk: (end, left) => `กรณีฐาน เงินพอถึงอายุ ${end} และยังเหลือ ${left}`,
+      gapCashWarn: (cashAge) => ` ถ้าเก็บเป็นเงินฝากอย่างเดียว เงินจะหมดตอนอายุ ${cashAge}`,
+      moveTitle: 'ขยับหนึ่งอย่าง',
+      moveExtra: (amt) => `ออมเพิ่มเดือนละ ${amt} ตั้งแต่วันนี้ เงินจะพอตลอดแผน`,
+      moveLater: (yrs, age) => `เกษียณช้าลง ${yrs} ปี (อายุ ${age}) เงินจะพอตลอดแผน`,
+      moveCut: (amt) => `ลดรายจ่ายเดือนละ ${amt} เงินจะพอตลอดแผน`,
+      moveNone: 'ลองลดรายจ่าย หรือเลื่อนอายุเกษียณ แล้วดูกราฟอีกครั้ง',
+      moveFine: (amt, extra) => `ถ้าออมเพิ่มเดือนละ ${amt} ตอนอายุปลายแผนคุณจะมีเพิ่มอีก ${extra}`,
+    },
+    actions: { save: 'บันทึกแผน', saved: 'บันทึกแล้ว', share: 'แชร์แผนนี้', talk: 'คุยกับทีม', copied: 'คัดลอกลิงก์แล้ว' },
+    talkText: (s) => `สวัสดีครับ/ค่ะ อยากปรึกษาแผนการเงิน\nอายุ ${s.params.age} เกษียณ ${s.params.retireAge}\nกรณีฐาน: ${s.lastsTo.base === null ? 'เงินพอตลอดแผน' : 'เงินหมดตอนอายุ ' + s.lastsTo.base}\nตอนเกษียณมี ${s.fmt(s.atRetire.base)}`,
+    shareTitle: 'แผนเงินของฉัน',
+    shareText: (s) => `แผนเงินของฉัน: เกษียณ ${s.params.retireAge} กรณีฐานมี ${s.fmt(s.atRetire.base)} ลองทำของคุณดู`,
+    assumptionsTitle: 'สมมติฐานที่ใช้',
+    assumptions: (p, bonus, buffer) => [
+      `กรณีฐาน: เงินออมโต ${p.savingsRate}% เงินลงทุนโต ${p.growth}% ต่อปี เงินเหลือแต่ละเดือนแบ่งตามสัดส่วนที่มีอยู่`,
+      `กรณีดีที่สุด: เงินลงทุนโต ${p.growth + bonus}% ต่อปี เก็บเงินสดไว้ ${buffer} เดือนของรายจ่าย ที่เหลือลงทุนทั้งหมด`,
+      `ฝากออมล้วน: ทุกบาทอยู่ในเงินฝาก ${p.savingsRate}% ต่อปี`,
+      `เงินเดือนขึ้น ${p.salaryGrowth}% ต่อปี รายจ่ายขึ้นตามเงินเฟ้อ ${p.inflation}% หลังเกษียณใช้ ${p.retireSpendPct}% ของรายจ่ายวันนี้ (ปรับเงินเฟ้อ) ถึงอายุ ${p.endAge}`,
+      'ตัวเลขเป็นมูลค่าในอนาคต (ยังไม่หักเงินเฟ้อ) ไม่คิดภาษีและค่าธรรมเนียม',
+    ],
+    disclaimer: 'เครื่องมือนี้เป็นการจำลองเพื่อการศึกษาเท่านั้น ไม่ใช่คำแนะนำการลงทุนเฉพาะบุคคล ผลตอบแทนในอดีตไม่รับประกันอนาคต',
+    provider: (name, email) => `ให้บริการโดย ${name} · ติดต่อ ${email}`,
+    unitM: 'ล้าน',
+    unitK: 'แสน',
+  },
+  en: {
+    title: 'Money Easy Planner',
+    tagline: 'Six numbers in, your money future out, instantly',
+    hello: (name) => `Hi ${name}`,
+    headline: 'Your money lasts until age',
+    years: '',
+    beyond: (end) => `${end}+`,
+    headlineSub: (retireAge, money) => `Base case · ${money} at retirement (age ${retireAge})`,
+    series: { best: 'Best case', base: 'Base case', cash: 'Savings only' },
+    lastsTo: (age) => (age === null ? 'lasts the whole plan' : `runs out at ${Math.floor(age)}`),
+    retireMarker: 'retire',
+    tipAge: (a) => `Age ${a}`,
+    inputs: {
+      age: ['Your age', 'yrs'],
+      retireAge: ['Retire at', 'yrs'],
+      income: ['Monthly income', '฿'],
+      expense: ['Monthly expenses', '฿'],
+      savings: ['Savings today', '฿'],
+      savingsRate: ['Savings interest', '%/yr'],
+      invest: ['Investments today', '฿'],
+      growth: ['Expected growth', '%/yr'],
+      inflation: ['Inflation', '%/yr'],
+      salaryGrowth: ['Salary growth', '%/yr'],
+      retireSpendPct: ['Spending after retirement', '% of today'],
+      endAge: ['Plan until age', 'yrs'],
+      pension: ['Pension / social security', '฿/mo'],
+      extraMonthly: ['Extra saving per month', '฿'],
+    },
+    basicsTitle: 'Your six numbers',
+    moreBtn: 'Add detail',
+    lessBtn: 'Hide detail',
+    goalsTitle: 'Big one-off expenses',
+    goalAge: 'At age',
+    goalAmount: 'Amount',
+    goalLabel: 'e.g. house deposit',
+    addGoal: 'Add one',
+    remove: 'Remove',
+    cards: {
+      retireTitle: (age) => `When you are ${age}`,
+      retireBody: (best, base, cash) => `Base case ${base} · best case ${best} · savings only ${cash}`,
+      gapTitle: 'What the chart says',
+      gapShort: (runOut, end, yrs) => `In the base case money runs out at ${runOut}, ${yrs} years short of ${end}`,
+      gapOk: (end, left) => `In the base case money lasts to ${end} with ${left} to spare`,
+      gapCashWarn: (cashAge) => ` Kept only in savings, it would run out at ${cashAge}.`,
+      moveTitle: 'One move',
+      moveExtra: (amt) => `Save ${amt} more per month from now and the plan holds`,
+      moveLater: (yrs, age) => `Retire ${yrs} year(s) later, at ${age}, and the plan holds`,
+      moveCut: (amt) => `Spend ${amt} less per month and the plan holds`,
+      moveNone: 'Try lower expenses or a later retirement, then look again',
+      moveFine: (amt, extra) => `Saving ${amt} more per month adds ${extra} by the end of the plan`,
+    },
+    actions: { save: 'Save plan', saved: 'Saved', share: 'Share this plan', talk: 'Talk to the team', copied: 'Link copied' },
+    talkText: (s) => `Hi, I would like to talk about my money plan.\nAge ${s.params.age}, retire at ${s.params.retireAge}\nBase case: ${s.lastsTo.base === null ? 'lasts the whole plan' : 'runs out at ' + s.lastsTo.base}\n${s.fmt(s.atRetire.base)} at retirement`,
+    shareTitle: 'My money plan',
+    shareText: (s) => `My money plan: retire at ${s.params.retireAge} with ${s.fmt(s.atRetire.base)} in the base case. Try yours`,
+    assumptionsTitle: 'Assumptions',
+    assumptions: (p, bonus, buffer) => [
+      `Base case: savings earn ${p.savingsRate}%, investments ${p.growth}% a year; each month's surplus is split in your current proportion`,
+      `Best case: investments earn ${p.growth + bonus}% a year; ${buffer} months of expenses stay in cash, everything else is invested`,
+      `Savings only: every baht sits in savings at ${p.savingsRate}% a year`,
+      `Salary grows ${p.salaryGrowth}% a year, expenses follow ${p.inflation}% inflation, retirement spending is ${p.retireSpendPct}% of today's (inflated), until age ${p.endAge}`,
+      'Amounts are future baht (not inflation-adjusted); taxes and fees are ignored',
+    ],
+    disclaimer: 'This is an educational simulation, not personalised investment advice. Past returns do not guarantee future results.',
+    provider: (name, email) => `Provided by ${name} · contact ${email}`,
+    unitM: 'M',
+    unitK: 'K',
+  },
+};
+
+export function makeFmt(lang) {
+  const t = STR[lang];
+  const nf0 = new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-US', { maximumFractionDigits: 0 });
+  const nf1 = new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-US', { maximumFractionDigits: 1, minimumFractionDigits: 0 });
+  const nf2 = new Intl.NumberFormat(lang === 'th' ? 'th-TH' : 'en-US', { maximumFractionDigits: 2, minimumFractionDigits: 0 });
+  return {
+    money(v) {
+      const a = Math.abs(v);
+      if (a >= 1e6) return `฿${nf2.format(v / 1e6)} ${t.unitM}`;
+      if (lang === 'th' && a >= 1e5) return `฿${nf1.format(v / 1e5)} ${t.unitK}`;
+      if (lang === 'en' && a >= 1e4) return `฿${nf0.format(v / 1e3)}${t.unitK}`;
+      return `฿${nf0.format(v)}`;
+    },
+    moneyFull(v) { return `฿${nf0.format(Math.round(v))}`; },
+    int(v) { return nf0.format(v); },
+    axis(v) {
+      const a = Math.abs(v);
+      if (a >= 1e6) return `${nf1.format(v / 1e6)}${t.unitM}`;
+      if (lang === 'th' && a >= 1e5) return `${nf1.format(v / 1e5)}${t.unitK}`;
+      if (a >= 1e3) return `${nf0.format(v / 1e3)}K`;
+      return nf0.format(v);
+    },
+  };
+}

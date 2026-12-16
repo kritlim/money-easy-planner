@@ -1,0 +1,139 @@
+// Three-line projection chart on a canvas. Follows the dataviz rules:
+// 2px lines, one y axis, recessive grid, legend + direct end labels, crosshair tooltip.
+export const SERIES = ['best', 'base', 'cash'];
+export const COLORS = { best: '#B97A00', base: '#0E8A6B', cash: '#4A3AA7' }; // validated, light surface
+
+const INK = '#12332B', INK2 = '#4A6159', MUTED = '#8AA09A', GRID = '#DCE8E3', ZONE = 'rgba(14,138,107,0.06)';
+
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.closePath();
+}
+
+function niceStep(range, target = 4) {
+  const raw = range / target;
+  const pow = Math.pow(10, Math.floor(Math.log10(raw)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * pow >= raw) return m * pow;
+  return 10 * pow;
+}
+
+/**
+ * Draws the chart. Returns geometry so the caller can map pointer x -> age.
+ */
+export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Bai Jamjuree' }) {
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const W = canvas.clientWidth, H = canvas.clientHeight;
+  if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  const pad = { l: 8, r: 64, t: 14, b: 26 };
+  const x0 = pad.l, x1 = W - pad.r, y0 = pad.t, y1 = H - pad.b;
+  const ages = results.base.series.map((r) => r.age);
+  const aMin = ages[0], aMax = ages[ages.length - 1];
+  // Axis top: keep base and cash readable; the best case may leave the chart (labelled at the top).
+  let vMax = 0;
+  for (const s of SERIES) for (const r of results[s].series) vMax = Math.max(vMax, r.total);
+  const readable = Math.max(results.base.peak.total * 2.2, results.cash.peak.total * 1.15, results.best.atRetire * 1.1, 1);
+  const vTop = Math.min(Math.max(vMax, 1), readable);
+  const step = niceStep(vTop);
+  const top = Math.ceil(vTop / step) * step;
+  const X = (a) => x0 + ((a - aMin) / (aMax - aMin)) * (x1 - x0);
+  const Y = (v) => y1 - (v / top) * (y1 - y0);
+
+  // retirement zone
+  const xr = X(params.retireAge);
+  ctx.fillStyle = ZONE;
+  ctx.fillRect(xr, y0, x1 - xr, y1 - y0);
+
+  // grid + y labels (right side, inside the padding)
+  ctx.font = `11px "${font}", system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+  ctx.strokeStyle = GRID; ctx.lineWidth = 1;
+  for (let v = 0; v <= top + 1e-6; v += step) {
+    const y = Math.round(Y(v)) + 0.5;
+    ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(x1, y); ctx.stroke();
+    ctx.fillStyle = MUTED; ctx.textAlign = 'left';
+    ctx.fillText(fmt.axis(v), x1 + 6, y);
+  }
+  // baseline
+  ctx.strokeStyle = '#B9CCC5'; ctx.beginPath(); ctx.moveTo(x0, Math.round(Y(0)) + 0.5); ctx.lineTo(x1, Math.round(Y(0)) + 0.5); ctx.stroke();
+
+  // x labels: start, retire, end
+  ctx.fillStyle = INK2; ctx.textBaseline = 'top'; ctx.font = `11px "${font}", system-ui, sans-serif`;
+  ctx.textAlign = 'left'; ctx.fillText(String(aMin), x0, y1 + 8);
+  ctx.textAlign = 'right'; ctx.fillText(String(aMax), x1, y1 + 8);
+  ctx.textAlign = 'center'; ctx.fillStyle = COLORS.base;
+  ctx.fillText(`${labels.retireMarker} ${params.retireAge}`, Math.min(Math.max(xr, x0 + 30), x1 - 30), y1 + 8);
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = '#8FBFB1';
+  ctx.beginPath(); ctx.moveTo(Math.round(xr) + 0.5, y0); ctx.lineTo(Math.round(xr) + 0.5, y1); ctx.stroke();
+  ctx.setLineDash([]);
+
+  // lines (draw cash first so base/best sit on top)
+  const order = ['cash', 'best', 'base'];
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.lineWidth = 2;
+  const endPoints = {};
+  const offChart = [];
+  for (const s of order) {
+    const ser = results[s].series;
+    ctx.save();
+    ctx.beginPath(); ctx.rect(x0 - 2, y0 - 2, x1 - x0 + 4, y1 - y0 + 4); ctx.clip();
+    ctx.strokeStyle = COLORS[s];
+    ctx.beginPath();
+    let started = false, lastNonZero = null, exitAge = null;
+    for (const r of ser) {
+      const x = X(r.age), y = Y(Math.max(0, r.total));
+      if (!started) { ctx.moveTo(x, y); started = true; } else ctx.lineTo(x, y);
+      if (r.total > 0) lastNonZero = r;
+      if (r.total > top && exitAge === null) exitAge = r.age;
+    }
+    ctx.stroke();
+    ctx.restore();
+    if (exitAge !== null) offChart.push({ s, exitAge, end: ser[ser.length - 1].total });
+    // end-of-money dot
+    const ro = results[s].runsOutAge;
+    if (ro !== null) {
+      const x = X(Math.min(ro, aMax)), y = Y(0);
+      ctx.fillStyle = COLORS[s]; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke(); ctx.lineWidth = 2;
+    }
+    endPoints[s] = { x: X(ser[ser.length - 1].age), y: Y(Math.max(0, ser[ser.length - 1].total)), lastNonZero };
+  }
+
+  // label series that left the chart at the top
+  for (const o of offChart) {
+    const label = `↑ ${labels.series[o.s]} ${fmt.money(o.end)}`;
+    ctx.font = `600 11px "${font}", system-ui, sans-serif`;
+    const w = ctx.measureText(label).width + 12;
+    const lx = Math.min(Math.max(X(o.exitAge) - 4, x0), x1 - w);
+    ctx.fillStyle = '#fff'; ctx.strokeStyle = COLORS[o.s]; ctx.lineWidth = 1;
+    roundRect(ctx, lx, y0 - 2, w, 18, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = COLORS[o.s]; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(label, lx + 6, y0 + 7);
+  }
+
+  // hover crosshair
+  let hover = null;
+  if (hoverAge !== null) {
+    const a = Math.round(Math.min(aMax, Math.max(aMin, hoverAge)));
+    const x = Math.round(X(a)) + 0.5;
+    ctx.strokeStyle = INK2; ctx.lineWidth = 1; ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.setLineDash([]);
+    hover = { age: a, x, values: {} };
+    for (const s of SERIES) {
+      const r = results[s].series.find((p) => p.age === a);
+      const v = r ? Math.max(0, r.total) : 0;
+      hover.values[s] = v;
+      ctx.fillStyle = COLORS[s]; ctx.beginPath(); ctx.arc(x, Y(v), 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+
+  return { X, Y, aMin, aMax, x0, x1, hover, endPoints };
+}
