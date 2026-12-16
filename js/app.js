@@ -370,8 +370,7 @@ function openUrl(url) {
 
 // ---------- language / render ----------
 function renderShell() {
-  $('#hiName').textContent = state.profileName ? t.hiShort(state.profileName) : t.title;
-  $('#hiTag').textContent = t.brandTag;
+  $('#hiTag').textContent = state.profileName ? `${t.hiShort(state.profileName)} · ${t.brandTag}` : t.brandTag;
   $('#lang').textContent = state.lang === 'th' ? 'EN' : 'ไทย';
   const vt = $('#videoTop'); vt.hidden = state.step !== 'result'; vt.innerHTML = ic('sparkle'); vt.title = t.video.btn;
 }
@@ -407,7 +406,7 @@ async function initLiff() {
 function applyBackground(q) {
   let bg = q.get('bg');
   try { if (bg) localStorage.setItem('mep.bg', bg); else bg = localStorage.getItem('mep.bg'); } catch { /* ignore */ }
-  document.body.classList.toggle('bg-photo', bg === 'photo');
+  document.body.classList.toggle('bg-vector', bg === 'vector');
 }
 function boot() {
   const q = new URLSearchParams(location.search);
