@@ -5,19 +5,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Money Easy Planner</title>
 <meta name="description" content="บอกตัวเลข 6 ตัว แล้วน้องเติมวาดกราฟอนาคตเงินของคุณให้: กรณีดีที่สุด กรณีฐาน และฝากออมล้วน">
-<meta name="theme-color" content="#f5f6f8">
+<meta name="theme-color" content="#F4F3FA">
 <link rel="icon" type="image/png" href="mascot/nong-term-face.png">
 <link rel="preload" as="image" href="mascot/nong-term-poster.png">
 <link rel="stylesheet" href="css/app.css">
 <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js" defer></script>
 </head>
 <body>
-<header class="top"><div class="top-in">
-  <a class="brand" href="./"><img class="brand-face" src="mascot/nong-term-face.png" alt=""><span>Money Easy Planner</span></a>
+<header class="top">
+  <a class="brand" href="./"><img class="brand-face" src="mascot/nong-term-face.png" alt=""><span class="hi"><b id="hiName">Money Easy Planner</b><span id="hiTag"></span></span></a>
+  <button id="videoTop" class="icon-btn" type="button" aria-label="video" hidden></button>
   <button id="lang" class="icon-btn" type="button" aria-label="Switch language">EN</button>
-</div></header>
+</header>
 <main id="app"></main>
 <div class="toast" id="toast" role="status" hidden></div>
+<div id="modalRoot"></div>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

@@ -1,9 +1,9 @@
 // Three-line projection chart on a canvas. Follows the dataviz rules:
 // 2px lines, one y axis, recessive grid, legend + direct end labels, crosshair tooltip.
 export const SERIES = ['best', 'base', 'cash'];
-export const COLORS = { best: '#e07010', base: '#0b5fb5', cash: '#17895c' }; // validated against the white card (dataviz validator, all checks pass)
+export const COLORS = { best: '#e07010', base: '#6b5be6', cash: '#17895c' }; // validated against the white card (dataviz validator)
 
-const INK = '#1d1d1f', INK2 = '#6b6f76', MUTED = '#9a9ea6', GRID = 'rgba(20,30,50,0.09)', ZONE = 'rgba(245,130,32,0.07)';
+const INK = '#1c1b2e', INK2 = '#7b7a96', MUTED = '#abaac2', GRID = 'rgba(28,27,46,0.08)', ZONE = 'rgba(107,91,230,0.06)';
 
 function roundRect(ctx, x, y, w, h, r) {
   ctx.beginPath();
@@ -23,7 +23,12 @@ function niceStep(range, target = 4) {
 /**
  * Draws the chart. Returns geometry so the caller can map pointer x -> age.
  */
-export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Prompt', events = [] }) {
+export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Prompt', events = [], range = null }) {
+  if (range) {
+    const clip = (res) => ({ ...res, series: res.series.filter((r) => r.age >= range[0] && r.age <= range[1]) });
+    results = { best: clip(results.best), base: clip(results.base), cash: clip(results.cash) };
+    if (results.base.series.length < 2) range = null;
+  }
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
@@ -36,6 +41,7 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
   const pad = { l: 8, r: 64, t: 14, b: 26 };
   const x0 = pad.l, x1 = W - pad.r, y0 = pad.t, y1 = H - pad.b;
   const ages = results.base.series.map((r) => r.age);
+  if (ages.length < 2) return { X: () => 0, Y: () => 0, aMin: 0, aMax: 1, x0: 0, x1: 1, hover: null, endPoints: {} };
   const aMin = ages[0], aMax = ages[ages.length - 1];
   // Axis top: keep base and cash readable; the best case may leave the chart (labelled at the top).
   let vMax = 0;
@@ -69,11 +75,22 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
   ctx.fillStyle = INK2; ctx.textBaseline = 'top'; ctx.font = `11px "${font}", system-ui, sans-serif`;
   ctx.textAlign = 'left'; ctx.fillText(String(aMin), x0, y1 + 8);
   ctx.textAlign = 'right'; ctx.fillText(String(aMax), x1, y1 + 8);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#dc6f10';
+  ctx.textAlign = 'center'; ctx.fillStyle = '#6b5be6';
   ctx.fillText(`${labels.retireMarker} ${params.retireAge}`, Math.min(Math.max(xr, x0 + 30), x1 - 30), y1 + 8);
-  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(245,130,32,0.6)';
+  ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(107,91,230,0.55)';
   ctx.beginPath(); ctx.moveTo(Math.round(xr) + 0.5, y0); ctx.lineTo(Math.round(xr) + 0.5, y1); ctx.stroke();
   ctx.setLineDash([]);
+
+  // soft area under the base line (reference: example 4)
+  {
+    const ser = results.base.series;
+    const grad = ctx.createLinearGradient(0, y0, 0, y1);
+    grad.addColorStop(0, 'rgba(107,91,230,0.18)'); grad.addColorStop(1, 'rgba(107,91,230,0)');
+    ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip();
+    ctx.beginPath(); ctx.moveTo(X(ser[0].age), Y(0));
+    for (const r of ser) ctx.lineTo(X(r.age), Y(Math.min(top, Math.max(0, r.total))));
+    ctx.lineTo(X(ser[ser.length - 1].age), Y(0)); ctx.closePath(); ctx.fillStyle = grad; ctx.fill(); ctx.restore();
+  }
 
   // lines (draw cash first so base/best sit on top)
   const order = ['cash', 'best', 'base'];

@@ -2,8 +2,8 @@ export const STR = {
   th: {
     title: 'Money Easy Planner',
     mascot: 'น้องเติม',
-    ask: 'สวัสดีครับ ผมน้องเติม บอกตัวเลข 6 ตัวนี้มาหน่อย เดี๋ยวผมวาดกราฟอนาคตเงินของคุณให้ดูเลย ไม่ต้องเป๊ะ ประมาณเอาได้ครับ',
-    askHello: (name) => `สวัสดีคุณ${name} ผมน้องเติม บอกตัวเลข 6 ตัวนี้มาหน่อย เดี๋ยวผมวาดกราฟอนาคตเงินของคุณให้ดูเลย`,
+    ask: 'สวัสดีครับ ผมน้องเติม บอกตัวเลข 6 ตัว เดี๋ยวผมวาดกราฟอนาคตเงินของคุณให้ดูเลย',
+    askHello: (name) => `สวัสดีคุณ${name} บอกตัวเลข 6 ตัว เดี๋ยวน้องเติมวาดกราฟอนาคตเงินให้ดูเลย`,
     verdict: {
       cheer: (age, end) => `เยี่ยมเลย! ตามกรณีฐาน เงินของคุณพอใช้ไปเกินอายุ ${end} เลยนะ ลองดูว่าถ้าฝากออมล้วนจะต่างแค่ไหน`,
       think: (age, end) => `ใกล้แล้วครับ กรณีฐานเงินพอถึงอายุ ${age} ยังขาดอีกนิดถึงจะถึง ${end} ลองดู "ขยับหนึ่งอย่าง" ด้านล่างนะ`,
@@ -37,6 +37,14 @@ export const STR = {
       fillPrice: 'กรอกราคาก่อน',
     },
     expenseHint: 'ไม่รวมค่าผ่อน',
+    brandTag: 'อนาคตเงินของคุณใน 1 นาที',
+    hiShort: (name) => `สวัสดี ${name}`,
+    chartTitle: 'เส้นทางเงินของคุณ',
+    ranges: { all: 'ทั้งหมด', work: 'ถึงเกษียณ', retire: 'หลังเกษียณ' },
+    atRetireLine: (age, money) => `ตอนเกษียณอายุ ${age} คุณจะมี ${money}`,
+    video: { btn: 'ดูวิดีโอแนะนำ 70 วิ', title: 'รู้จักน้องเติมใน 70 วินาที', sub: 'วิดีโอแนะนำ Money Easy Planner', close: 'ปิด' },
+    flowSub: (inc, exp, inst) => inst ? `รายได้ ${inc} · รายจ่าย ${exp} · ผ่อน ${inst}` : `รายได้ ${inc} · รายจ่าย ${exp}`,
+    flowSubRetired: (pen, exp, inst) => (pen ? `บำนาญ ${pen} · ` : '') + `ใช้จ่าย ${exp}` + (inst ? ` · ผ่อน ${inst}` : ''),
     cashflow: {
       title: 'เงินเข้า-ออกต่อเดือน',
       cols: (a, b, c) => [`วันนี้ (${a})`, `ก่อนเกษียณ (${b})`, `หลังเกษียณ (${c})`],
@@ -118,7 +126,7 @@ export const STR = {
   en: {
     title: 'Money Easy Planner',
     mascot: 'Nong Term',
-    ask: 'Hi, I am Nong Term. Give me these six numbers and I will draw your money future right away. Rough numbers are fine.',
+    ask: 'Hi, I am Nong Term. Give me six numbers and I will draw your money future.',
     askHello: (name) => `Hi ${name}, I am Nong Term. Give me these six numbers and I will draw your money future right away.`,
     verdict: {
       cheer: (age, end) => `Great! In the base case your money lasts beyond age ${end}. See how different savings-only would be.`,
@@ -153,6 +161,14 @@ export const STR = {
       fillPrice: 'Enter the price first',
     },
     expenseHint: 'excluding installments',
+    brandTag: 'Your money future in 1 minute',
+    hiShort: (name) => `Hi ${name}`,
+    chartTitle: 'Your money path',
+    ranges: { all: 'All', work: 'To retirement', retire: 'After' },
+    atRetireLine: (age, money) => `At retirement (age ${age}) you will have ${money}`,
+    video: { btn: 'Watch the 70-second intro', title: 'Meet Nong Term in 70 seconds', sub: 'Money Easy Planner intro', close: 'Close' },
+    flowSub: (inc, exp, inst) => inst ? `income ${inc} · spending ${exp} · installments ${inst}` : `income ${inc} · spending ${exp}`,
+    flowSubRetired: (pen, exp, inst) => (pen ? `pension ${pen} · ` : '') + `spending ${exp}` + (inst ? ` · installments ${inst}` : ''),
     cashflow: {
       title: 'Monthly in and out',
       cols: (a, b, c) => [`Today (${a})`, `Before retiring (${b})`, `After retiring (${c})`],
