@@ -113,13 +113,17 @@ function renderLoans(box, onChange) {
 
 // ---------- big purchases ahead ----------
 function goalTermsText(g) {
-  const s = state.summary, free = s ? s.surplus - s.installmentNow : null;
   if (!(g.amount > 0)) return { text: t.purchase.fillPrice, heavy: false };
   if (!g.finance) return { text: t.purchase.cashNote(fmt.money(g.amount)), heavy: false };
   if (!financeComplete(g.finance)) return { text: t.purchase.fill, heavy: true };
   const tm = loanTerms({ price: g.amount, ...g.finance });
   let text = t.purchase.terms(fmt.money(tm.down), fmt.moneyFull(tm.monthly), g.finance.years, fmt.money(tm.totalInterest)), heavy = false;
-  if (free !== null && tm.monthly > Math.max(0, free)) { heavy = true; text += ` · ${t.purchase.heavy(fmt.moneyFull(tm.monthly), fmt.moneyFull(Math.max(0, free)))}`; }
+  // Compare the instalment with the money left in the YEAR the instalments start (salary grown, expenses inflated, other
+  // loans/purchases running then), not with today's surplus. The schedule already contains this purchase, so add it back.
+  const age = Math.round(Number(g.age)), f = Number.isFinite(age) ? cashflowAt(state.plan, age) : null;
+  const free = f ? f.net + tm.monthly : null;
+  if (f && f.retired) { heavy = true; text += ` · ${t.purchase.heavyRetired(fmt.moneyFull(tm.monthly), age)}`; }
+  else if (free !== null && tm.monthly > Math.max(0, free)) { heavy = true; text += ` · ${t.purchase.heavy(fmt.moneyFull(tm.monthly), fmt.moneyFull(Math.max(0, free)), age)}`; }
   return { text, heavy };
 }
 function renderGoals(onChange) {
