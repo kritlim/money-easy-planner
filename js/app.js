@@ -117,42 +117,47 @@ function renderStart() {
 // ---------- step 2: result ----------
 function recompute() { state.summary = summarize(state.plan); state.summary.fmt = fmt.money; }
 
+function notesHtml() {
+  const s = state.summary, p = s.params, c = t.cards, out = [];
+  const ro = s.lastsTo.base;
+  let gap = ro === null ? c.gapOk(p.endAge, fmt.money(s.atEnd.base)) : c.gapShort(Math.floor(ro), p.endAge, Math.ceil(p.endAge - ro));
+  if (s.lastsTo.cash !== null && (ro === null || s.lastsTo.cash < ro)) gap += c.gapCashWarn(Math.floor(s.lastsTo.cash));
+  out.push(`<div class="note ${ro === null ? 'good' : 'bad'}">${ic(ro === null ? 'sparkle' : 'alert')}<div><b>${esc(c.gapTitle)}</b>${esc(gap)}</div></div>`);
+  let move;
+  if (ro === null) {
+    const bump = Math.max(500, Math.round((p.income * 0.05) / 500) * 500);
+    const extraEnd = project({ ...p, extraMonthly: p.extraMonthly + bump }, 'base').atEnd - s.atEnd.base;
+    move = c.moveFine(fmt.moneyFull(bump), fmt.money(extraEnd));
+  } else {
+    const o = [];
+    if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= Math.max(0, p.income - p.expense) + p.income * 0.1) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
+    if (s.expenseCut !== null && s.expenseCut > 0 && s.expenseCut <= p.expense * 0.5) o.push(c.moveCut(fmt.moneyFull(s.expenseCut)));
+    if (s.retireLater !== null && s.retireLater > 0 && s.retireLater <= 15) o.push(c.moveLater(s.retireLater, p.retireAge + s.retireLater));
+    move = o.length ? o.slice(0, 2).join(' · ') : c.moveNone;
+  }
+  out.push(`<div class="note warn">${ic('bulb')}<div><b>${esc(c.moveTitle)}</b>${esc(move)}</div></div>`);
+  return out.join('');
+}
+
+/** Monthly spending in the first year after retirement, in future baht (what the retireSpendPct field controls). */
+function retireSpend(p) { return p.expense * (p.retireSpendPct / 100) * Math.pow(1 + p.inflation / 100, p.retireAge - p.age); }
+
 function renderResult() {
   recompute();
   const root = $('#app'), s = state.summary, p = s.params, c = t.cards;
   const last = s.lastsTo.base;
-  const cardsHtml = () => {
-    const out = [];
-    const ro = s.lastsTo.base;
-    let gap = ro === null ? c.gapOk(p.endAge, fmt.money(s.atEnd.base)) : c.gapShort(Math.floor(ro), p.endAge, Math.ceil(p.endAge - ro));
-    if (s.lastsTo.cash !== null && (ro === null || s.lastsTo.cash < ro)) gap += c.gapCashWarn(Math.floor(s.lastsTo.cash));
-    out.push(`<div class="note ${ro === null ? 'good' : 'bad'}">${ic(ro === null ? 'sparkle' : 'alert')}<div><b>${esc(c.gapTitle)}</b>${esc(gap)}</div></div>`);
-    let move;
-    if (ro === null) {
-      const bump = Math.max(500, Math.round((p.income * 0.05) / 500) * 500);
-      const extraEnd = project({ ...p, extraMonthly: p.extraMonthly + bump }, 'base').atEnd - s.atEnd.base;
-      move = c.moveFine(fmt.moneyFull(bump), fmt.money(extraEnd));
-    } else {
-      const o = [];
-      if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= Math.max(0, p.income - p.expense) + p.income * 0.1) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
-      if (s.expenseCut !== null && s.expenseCut > 0 && s.expenseCut <= p.expense * 0.5) o.push(c.moveCut(fmt.moneyFull(s.expenseCut)));
-      if (s.retireLater !== null && s.retireLater > 0 && s.retireLater <= 15) o.push(c.moveLater(s.retireLater, p.retireAge + s.retireLater));
-      move = o.length ? o.slice(0, 2).join(' · ') : c.moveNone;
-    }
-    out.push(`<div class="note warn">${ic('bulb')}<div><b>${esc(c.moveTitle)}</b>${esc(move)}</div></div>`);
-    return out.join('');
-  };
+  const cardsHtml = () => notesHtml();
   root.innerHTML = `<section class="view">
     ${say(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}
     <div class="card">
       <div class="hero-k">${esc(t.headline)}</div>
       <div class="hero-n ${last !== null ? 'short' : ''}"><b id="lastAge">${last === null ? esc(t.beyond(p.endAge)) : Math.floor(last)}</b><span>${esc(t.years)}</span></div>
-      <div class="hero-sub">${esc(t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)))}</div>
+      <div class="hero-sub">${esc(t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)))}<br>${esc(t.spendAfter(fmt.moneyFull(retireSpend(p))))}</div>
       <div class="chart-wrap"><canvas id="chart" role="img" aria-label="${esc(t.chartAria)}"></canvas><div class="tip" id="tip" hidden></div></div>
       <ul class="legend">${SERIES.map((k) => `<li style="--c:${COLORS[k]}"><b>${esc(t.series[k])}</b>${esc(t.lastsTo(s.lastsTo[k]))}</li>`).join('')}</ul>
     </div>
     <div class="tiles">${SERIES.map((k) => `<div class="tile" style="--c:${COLORS[k]}"><div class="k">${esc(t.series[k])}</div><div class="v num">${esc(fmt.money(s.atRetire[k]))}</div><div class="s">${esc(c.atAge(p.retireAge))}</div></div>`).join('')}</div>
-    <div class="card"><div class="stack">${cardsHtml()}</div></div>
+    <div class="card"><div class="stack" id="notes">${cardsHtml()}</div></div>
     <div class="card"><details class="fold" id="fold"><summary><span class="ico-badge">${ic('pencil')}</span>${esc(t.moreBtn)}</summary>
       <div class="stack" style="margin-top:14px">
         <div class="grid g2">${DETAIL_KEYS.map((k) => fieldHtml(k, { value: showNum(k, p[k]) })).join('')}</div>
@@ -187,7 +192,8 @@ function refreshResult() {
   const s = state.summary, p = s.params, last = s.lastsTo.base;
   $('#lastAge').textContent = last === null ? t.beyond(p.endAge) : String(Math.floor(last));
   $('.hero-n').classList.toggle('short', last !== null);
-  $('.hero-sub').textContent = t.headlineSub(p.retireAge, fmt.money(s.atRetire.base));
+  $('.hero-sub').innerHTML = `${esc(t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)))}<br>${esc(t.spendAfter(fmt.moneyFull(retireSpend(p))))}`;
+  $('#notes').innerHTML = notesHtml();
   $('.say .txt').innerHTML = t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge);
   [...document.querySelectorAll('.legend li')].forEach((li, i) => { li.lastChild.textContent = t.lastsTo(s.lastsTo[SERIES[i]]); });
   [...document.querySelectorAll('.tile .v')].forEach((el, i) => { el.textContent = fmt.money(s.atRetire[SERIES[i]]); });

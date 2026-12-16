@@ -16,6 +16,7 @@ export const STR = {
     seeChart: 'ดูกราฟของฉัน',
     privacy: 'ตัวเลขเก็บไว้ในเครื่องของคุณเท่านั้น',
     chartAria: 'กราฟเงินสะสมตามอายุ 3 กรณี',
+    spendAfter: (m) => `หลังเกษียณใช้ประมาณ ${m} ต่อเดือน (รวมเงินเฟ้อแล้ว)`,
 
     tagline: 'ใส่ตัวเลข 6 ตัว แล้วดูอนาคตเงินของคุณทันที',
     hello: (name) => `สวัสดี ${name}`,
@@ -101,6 +102,7 @@ export const STR = {
     seeChart: 'Show my chart',
     privacy: 'Your numbers stay on your device',
     chartAria: 'Savings by age, three cases',
+    spendAfter: (m) => `Spending after retirement about ${m} a month (with inflation)`,
 
     tagline: 'Six numbers in, your money future out, instantly',
     hello: (name) => `Hi ${name}`,
