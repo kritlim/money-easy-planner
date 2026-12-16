@@ -95,15 +95,16 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 18px 56px; }
 .fgroup { padding: 14px 0; border-top: 1px solid var(--line); }
 .fgroup:first-child { border-top: 0; padding-top: 2px; }
 .fgroup > h3 { display: flex; align-items: center; gap: 10px; font-size: 14.5px; margin-bottom: 10px; }
-.field { display: grid; gap: 6px; }
+.field { display: grid; gap: 6px; align-content: start; }
 .field label { font-size: 12.5px; font-weight: 500; color: var(--muted); }
 .field .hint { font-size: 11.5px; color: var(--faint); }
 .unit { position: relative; }
-.unit input { width: 100%; min-height: 52px; padding: 0 48px 0 14px; border-radius: var(--r-md); border: 1.5px solid transparent; background: #EEF5FA; color: var(--ink);
+.unit input { width: 100%; min-height: 52px; padding: 0 40px 0 14px; border-radius: var(--r-md); border: 1.5px solid transparent; background: #EEF5FA; color: var(--ink);
   font: 600 18px/1 var(--font); font-variant-numeric: tabular-nums; letter-spacing: -.01em; transition: border-color .15s, background-color .15s; }
+.unit input.long { font-size: 15px; letter-spacing: -.02em; }
 .unit input::placeholder { color: var(--faint); font-weight: 400; font-size: 15px; }
 .unit input:focus { outline: none; border-color: var(--primary); background: #fff; }
-.unit span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 12px; pointer-events: none; }
+.unit span { position: absolute; right: 10px; top: 50%; transform: translateY(-50%); color: var(--faint); font-size: 12px; pointer-events: none; }
 .field.miss .unit input { border-color: var(--peach-ink); background: var(--peach); }
 
 /* buttons */

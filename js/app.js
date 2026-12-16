@@ -33,8 +33,7 @@ const state = {
 let t = STR.th, fmt = makeFmt('th'), geom = null;
 
 // ---------- url / storage ----------
-function planFromUrl() {
-  const q = new URLSearchParams(location.search);
+function planFromUrl(q = new URLSearchParams(location.search)) {
   if (![...q.keys()].some((k) => Object.values(URL_KEYS).includes(k))) return null;
   const p = { goals: [], loans: [] };
   for (const [k, short] of Object.entries(URL_KEYS)) if (q.has(short)) p[k] = Number(q.get(short));
@@ -75,13 +74,16 @@ function fieldHtml(key, { placeholder = '', value = '', hint = '' } = {}) {
 }
 function bindField(root, key, onChange) {
   const input = $(`#f-${key}`, root);
+  const fit = () => input.classList.toggle('long', input.value.length >= 7);
+  fit();
   input.addEventListener('input', () => {
+    fit();
     const v = parseNum(input.value);
     if (Number.isNaN(v)) state.entered.delete(key); else { state.plan[key] = v; state.entered.add(key); }
     input.closest('.field').classList.remove('miss');
     onChange?.();
   });
-  input.addEventListener('blur', () => { if (!state.entered.has(key) && AMOUNT_KEYS.includes(key)) return; normalizePlan(); input.value = showNum(key, state.plan[key]); });
+  input.addEventListener('blur', () => { if (!state.entered.has(key) && AMOUNT_KEYS.includes(key)) return; normalizePlan(); input.value = showNum(key, state.plan[key]); fit(); });
   input.addEventListener('focus', () => input.select());
 }
 function miniField(label, value, unit, { text = false, ph = '' } = {}) {
@@ -391,6 +393,13 @@ function render() {
 }
 
 // ---------- LIFF ----------
+// LINE display names often carry emoji / private-use symbols that render as tofu in web fonts; keep letters, digits and plain punctuation only.
+function cleanName(name) { return String(name || '').replace(/[\p{Extended_Pictographic}\p{Co}\p{Cn}\uFE0E\uFE0F\u200D\u20E3]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 24); }
+function applyProfile() {
+  if (!state.profileName) return;
+  $('#hiTag').textContent = `${t.hiShort(state.profileName)} · ${t.brandTag}`;
+  const say = $('#sayStart'); if (say) say.textContent = t.askHello(state.profileName);
+}
 function liffIdForThisChannel() { const ch = new URLSearchParams(location.search).get('ch'); const ids = CONFIG.LIFF_IDS || {}; return ids[ch] || ids.published || ''; }
 async function initLiff() {
   const liffId = liffIdForThisChannel();
@@ -398,7 +407,7 @@ async function initLiff() {
   try {
     await liff.init({ liffId });
     state.liffReady = true; state.inClient = liff.isInClient();
-    if (liff.isLoggedIn()) { try { const p = await liff.getProfile(); state.profileName = p.displayName; render(); } catch { /* no profile scope */ } }
+    if (liff.isLoggedIn()) { try { const p = await liff.getProfile(); state.profileName = cleanName(p.displayName); applyProfile(); } catch { /* no profile scope */ } }
   } catch (e) { console.warn('liff.init failed', e); }
 }
 
@@ -410,8 +419,10 @@ function applyBackground(q) {
 }
 function boot() {
   const q = new URLSearchParams(location.search);
+  const ls = q.get('liff.state'); // LIFF secondary-redirect form of the permanent link, e.g. "?src=richmenu"
+  if (ls) { try { new URLSearchParams(ls.startsWith('?') ? ls : ls.slice(ls.indexOf('?'))).forEach((v, k) => { if (!q.has(k)) q.set(k, v); }); } catch { /* ignore */ } }
   applyBackground(q);
-  const fromUrl = planFromUrl(), stored = loadStored(), src = q.get('src') || '';
+  const fromUrl = planFromUrl(q), stored = loadStored(), src = q.get('src') || '';
   if (fromUrl) { const { _lang, ...p } = fromUrl; state.plan = { ...DEFAULTS, ...p }; AMOUNT_KEYS.forEach((k) => state.entered.add(k)); state.step = 'result'; if (_lang === 'en' || _lang === 'th') state.lang = _lang; }
   else if (stored?.plan) { state.plan = { ...DEFAULTS, goals: [], loans: [], ...stored.plan }; (stored.entered || []).forEach((k) => state.entered.add(k)); if (stored.lang) state.lang = stored.lang; state.step = complete() && src !== 'richmenu' ? 'result' : 'start'; }
   else if (navigator.language && !navigator.language.startsWith('th')) state.lang = 'en';
