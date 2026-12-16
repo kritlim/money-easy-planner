@@ -1,6 +1,6 @@
 // Money Easy Planner: two steps. 1) น้องเติม asks for six numbers (plus any installments being paid). 2) the chart and what it means.
 import { CONFIG } from './config.js';
-import { DEFAULTS, summarize, project, loanTerms, emptyFinance, financeComplete, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
+import { DEFAULTS, summarize, project, loanTerms, emptyFinance, financeComplete, cashflowAt, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
 import { STR, makeFmt } from './i18n.js';
 import { drawChart, COLORS, SERIES } from './chart.js';
 import { ic } from './icons.js';
@@ -229,13 +229,29 @@ function notesHtml() {
   } else {
     const o = [];
     const free = Math.max(0, p.income - p.expense - s.installmentNow);
-    if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= free + p.income * 0.1) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
-    if (s.expenseCut !== null && s.expenseCut > 0 && s.expenseCut <= p.expense * 0.5) o.push(c.moveCut(fmt.moneyFull(s.expenseCut)));
+    if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= p.expense * 0.5) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
     if (s.retireLater !== null && s.retireLater > 0 && s.retireLater <= 15) o.push(c.moveLater(s.retireLater, p.retireAge + s.retireLater));
     move = o.length ? o.slice(0, 2).join(' · ') : c.moveNone;
   }
   out.push(`<div class="note warn">${ic('bulb')}<div><b>${esc(c.moveTitle)}</b>${esc(move)}</div></div>`);
   return out.join('');
+}
+
+function cashflowHtml() {
+  const p = state.summary.params, c = t.cashflow;
+  const ages = [p.age, Math.max(p.age, p.retireAge - 1), p.retireAge];
+  const flows = ages.map((a) => cashflowAt(p, a));
+  const cols = c.cols(...ages);
+  const cell = (v, neg = false) => `<td class="num ${neg ? 'neg' : ''}">${v === 0 ? '–' : esc(fmt.moneyFull(Math.abs(v)))}</td>`;
+  const row = (label, vals, neg = false) => `<tr><th>${esc(label)}</th>${vals.map((v) => cell(v, neg)).join('')}</tr>`;
+  const hasPension = flows.some((f) => f.pension > 0), hasInst = flows.some((f) => f.installment > 0);
+  return `<table class="cf"><thead><tr><th></th>${cols.map((x) => `<th>${esc(x)}</th>`).join('')}</tr></thead><tbody>
+    ${row(c.income, flows.map((f) => f.salary))}
+    ${hasPension ? row(c.pension, flows.map((f) => f.pension)) : ''}
+    ${row(c.expense, flows.map((f) => f.expense), true)}
+    ${hasInst ? row(c.installment, flows.map((f) => f.installment), true) : ''}
+    <tr class="total"><th>${esc(c.saved)} / ${esc(c.withdraw)}</th>${flows.map((f) => `<td class="num ${f.net < 0 ? 'neg' : 'pos'}">${f.net < 0 ? '−' : '+'}${esc(fmt.moneyFull(Math.abs(f.net)))}</td>`).join('')}</tr>
+  </tbody></table><p class="tiny faint" style="margin-top:8px">${esc(c.note)}</p>`;
 }
 
 /** Monthly spending in the first year after retirement, in future baht (what the retireSpendPct field controls). */
@@ -261,6 +277,7 @@ function renderResult() {
       <ul class="legend">${SERIES.map((k) => `<li style="--c:${COLORS[k]}"><b>${esc(t.series[k])}</b>${esc(t.lastsTo(s.lastsTo[k]))}</li>`).join('')}</ul>
     </div>
     <div class="tiles">${SERIES.map((k) => `<div class="tile" style="--c:${COLORS[k]}"><div class="k">${esc(t.series[k])}</div><div class="v num">${esc(fmt.money(s.atRetire[k]))}</div><div class="s">${esc(c.atAge(p.retireAge))}</div></div>`).join('')}</div>
+    <div class="card"><h3 class="h-ic"><span class="ico-badge">${ic('wallet')}</span>${esc(t.cashflow.title)}</h3><div id="cashflow" style="margin-top:10px">${cashflowHtml()}</div></div>
     <div class="card"><div class="stack" id="notes">${notesHtml()}</div></div>
     <div class="card"><details class="fold" id="fold" ${state.foldOpen ? 'open' : ''}><summary><span class="ico-badge">${ic('pencil')}</span>${esc(t.moreBtn)}</summary>
       <div class="stack" style="margin-top:14px">
@@ -308,6 +325,7 @@ function refreshResult() {
   [...document.querySelectorAll('.legend li')].forEach((li, i) => { li.lastChild.textContent = t.lastsTo(s.lastsTo[SERIES[i]]); });
   [...document.querySelectorAll('.tile .v')].forEach((el, i) => { el.textContent = fmt.money(s.atRetire[SERIES[i]]); });
   $('#notes').innerHTML = notesHtml();
+  $('#cashflow').innerHTML = cashflowHtml();
   paint();
 }
 

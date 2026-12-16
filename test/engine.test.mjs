@@ -71,7 +71,7 @@ test('engine is fast enough for live redraw (3 scenarios + solvers < 50 ms)', ()
   assert.ok(performance.now() - t0 < 50);
 });
 
-import { loanTerms, FINANCE_KINDS, emptyFinance, financeComplete } from '../js/engine.js';
+import { loanTerms, FINANCE_KINDS, emptyFinance, financeComplete, cashflowAt } from '../js/engine.js';
 
 test('loanTerms: flat vs reducing-balance, and zero down means a bigger loan', () => {
   const flat = loanTerms({ price: 800000, downPct: 15, ratePct: 2.5, years: 7, flat: true });
@@ -112,4 +112,27 @@ test('an incomplete financed purchase has no effect until all three numbers are 
   assert.equal(half.atEnd, plain.atEnd);
   assert.equal(financeComplete(emptyFinance('home')), false);
   assert.equal(financeComplete({ downPct: 0, ratePct: 0, years: 5, flat: false }), true);
+});
+
+test('cash flow: salary growth, inflation and installments all reach the monthly figure', () => {
+  const p = { ...DEFAULTS, loans: [{ label: 'car', monthly: 8000, monthsLeft: 24 }] };
+  const now = cashflowAt(p, 30);
+  assert.ok(Math.abs(now.net - (40000 - 25000 - 8000)) < 1);
+  const later = cashflowAt(p, 59);
+  assert.ok(later.salary > 40000 * Math.pow(1.03, 28) && later.salary < 40000 * Math.pow(1.03, 29.1));
+  assert.ok(later.expense > 25000 * Math.pow(1.025, 28));
+  assert.equal(later.installment, 0);
+  const retired = cashflowAt(p, 60);
+  assert.equal(retired.salary, 0);
+  assert.ok(retired.net < 0);
+});
+
+test('extra saving is a spending cut, not extra income', () => {
+  const a = cashflowAt({ ...DEFAULTS, extraMonthly: 5000 }, 30);
+  assert.ok(Math.abs(a.net - (40000 - 20000)) < 1);
+  assert.ok(Math.abs(a.expense - 20000) < 1);
+  const noCut = project(DEFAULTS, 'base'), cut = project({ ...DEFAULTS, extraMonthly: 5000 }, 'base');
+  assert.ok(cut.atRetire > noCut.atRetire);
+  const tooMuch = cashflowAt({ ...DEFAULTS, extraMonthly: 99999 }, 30);
+  assert.ok(Math.abs(tooMuch.expense) < 1); // cannot cut more than you spend
 });

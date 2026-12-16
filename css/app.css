@@ -169,3 +169,12 @@ details.fold[open] summary::after { content: "–"; }
 .item .x { border: 0; background: transparent; color: var(--muted); font-family: var(--font-fun); font-size: 13px; padding: 6px 8px; cursor: pointer; border-radius: 8px; }
 .item .x:hover { background: var(--line); color: var(--text); }
 .subhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+
+/* monthly cash flow */
+.cf { width: 100%; border-collapse: collapse; font-size: 13px; }
+.cf th, .cf td { padding: 6px 4px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cf thead th { font-family: var(--font-fun); font-weight: 700; color: var(--muted); font-size: 12px; }
+.cf tbody th { text-align: left; font-weight: 500; color: var(--ink-2, var(--muted)); font-family: var(--font-fun); }
+.cf td.neg { color: var(--bad); } .cf td.pos { color: var(--good); }
+.cf tr.total th, .cf tr.total td { border-bottom: 0; border-top: 2px solid var(--line-strong); font-weight: 700; padding-top: 8px; }
+@media (max-width: 380px) { .cf { font-size: 12px; } .cf th, .cf td { padding: 5px 2px; } }

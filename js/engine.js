@@ -109,6 +109,48 @@ function scenarioParams(p, scenario) {
   }
 }
 
+/** Lump sums (cash purchases, down payments) by month index, and the installment outflow per month index (1-based). */
+function buildSchedule(p, months) {
+  const goalsByMonth = new Map();
+  const installments = new Float64Array(months + 2);
+  const addInstallment = (from, count, amount) => { for (let k = 0; k < count; k++) { const idx = from + k; if (idx >= 1 && idx <= months) installments[idx] += amount; } };
+  for (const g of p.goals) {
+    const m = (g.age - p.age) * 12;
+    if (g.finance && !financeComplete(g.finance)) continue; // not enough information yet: no effect until the person fills it in
+    if (g.finance) {
+      const terms = loanTerms({ price: g.amount, ...g.finance });
+      goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + terms.down);
+      addInstallment(m + 1, terms.months, terms.monthly);
+    } else goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + g.amount);
+  }
+  for (const l of p.loans) addInstallment(1, l.monthsLeft, l.monthly);
+  return { goalsByMonth, installments };
+}
+
+/** The month's cash flow at a given month index (1-based) for normalized params p. Extra saving is a spending cut, so it
+ *  lowers the expense line (and inflates with it) instead of adding income. */
+function flowAt(p, m, installments) {
+  const years = (m - 1) / 12;
+  const ageNow = p.age + (m - 1) / 12;
+  const retired = ageNow >= p.retireAge;
+  const infl = Math.pow(1 + p.inflation / 100, years);
+  const salary = retired ? 0 : p.income * Math.pow(1 + p.salaryGrowth / 100, years);
+  const cut = retired ? 0 : Math.min(p.extraMonthly, p.expense);
+  const expense = retired ? p.expense * (p.retireSpendPct / 100) * infl : (p.expense - cut) * infl;
+  const pension = retired ? p.pension * infl : 0;
+  const installment = installments[m] || 0;
+  return { age: ageNow, retired, salary, pension, expense, installment, net: salary + pension - expense - installment };
+}
+
+/** Cash flow for the year starting at `age`: what comes in, what goes out, what is left to save (or must be withdrawn). */
+export function cashflowAt(raw, age) {
+  const p = normalize(raw);
+  const months = (p.endAge - p.age) * 12;
+  const { installments } = buildSchedule(p, months);
+  const m = Math.min(months, Math.max(1, Math.round((age - p.age) * 12) + 1));
+  return flowAt(p, m, installments);
+}
+
 /**
  * Project one scenario month by month.
  * @returns {{series: Array<{age:number, cash:number, invest:number, total:number}>, runsOutAge: number|null,
@@ -127,20 +169,7 @@ export function project(raw, scenario = 'base') {
   let atRetire = null;
   const peak = { age: p.age, total: cash + inv };
   const series = [{ age: p.age, cash, invest: inv, total: cash + inv }];
-  // lump sums (cash purchases and down payments) by month, and the monthly installment schedule
-  const goalsByMonth = new Map();
-  const installments = new Float64Array(months + 2);
-  const addInstallment = (from, count, amount) => { for (let k = 0; k < count; k++) { const idx = from + k; if (idx >= 1 && idx <= months) installments[idx] += amount; } };
-  for (const g of p.goals) {
-    const m = (g.age - p.age) * 12;
-    if (g.finance && !financeComplete(g.finance)) continue; // not enough information yet: no effect until the person fills it in
-    if (g.finance) {
-      const terms = loanTerms({ price: g.amount, ...g.finance });
-      goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + terms.down);
-      addInstallment(m + 1, terms.months, terms.monthly);
-    } else goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + g.amount);
-  }
-  for (const l of p.loans) addInstallment(1, l.monthsLeft, l.monthly);
+  const { goalsByMonth, installments } = buildSchedule(p, months);
 
   const withdraw = (amt) => {
     if (cash >= amt) { cash -= amt; return; }
@@ -149,15 +178,8 @@ export function project(raw, scenario = 'base') {
   };
 
   for (let m = 1; m <= months; m++) {
-    const years = (m - 1) / 12;
-    const ageNow = p.age + (m - 1) / 12;
-    const retired = ageNow >= p.retireAge;
-    const infl = Math.pow(1 + p.inflation / 100, years);
-    const salary = retired ? 0 : p.income * Math.pow(1 + p.salaryGrowth / 100, years);
-    const exp = p.expense * (retired ? p.retireSpendPct / 100 : 1) * infl;
-    const pens = retired ? p.pension * infl : 0;
-    const extra = retired ? 0 : p.extraMonthly;
-    const net = salary + pens + extra - exp - installments[m];
+    const f = flowAt(p, m, installments);
+    const exp = f.expense, net = f.net;
 
     // returns accrue on balances held during the month
     cash *= gCash;
