@@ -19,8 +19,33 @@ export const DEFAULTS = Object.freeze({
   endAge: 90,           // plan horizon
   pension: 0,           // per month from retirement, today's baht
   extraMonthly: 0,      // extra saving per month while working, nominal
-  goals: [],            // [{ age, amount, label }] one-off spending
+  goals: [],            // [{ age, amount, label, finance?: { downPct, ratePct, years, flat } }] big purchases, cash or financed
+  loans: [],            // [{ label, monthly, monthsLeft }] installments already being paid today
 });
+
+// Typical Thai terms per purchase kind. Car finance quotes a flat rate (interest on the full principal for the whole term);
+// home loans and personal loans quote an effective (reducing-balance) rate.
+export const FINANCE_PRESETS = Object.freeze({
+  home: { downPct: 10, ratePct: 6, years: 30, flat: false },
+  car: { downPct: 15, ratePct: 2.5, years: 7, flat: true },
+  other: { downPct: 0, ratePct: 15, years: 3, flat: false },
+});
+
+/** Loan arithmetic for one financed purchase. All amounts nominal baht. */
+export function loanTerms({ price, downPct = 0, ratePct = 0, years = 1, flat = false }) {
+  const down = Math.max(0, Math.min(100, downPct)) / 100 * price;
+  const principal = Math.max(0, price - down);
+  const months = Math.max(1, Math.round(years * 12));
+  let monthly;
+  if (principal <= 0) monthly = 0;
+  else if (flat) monthly = (principal + principal * (ratePct / 100) * (months / 12)) / months;
+  else {
+    const r = ratePct / 100 / 12;
+    monthly = r === 0 ? principal / months : (principal * r) / (1 - Math.pow(1 + r, -months));
+  }
+  const totalPaid = monthly * months;
+  return { down, principal, months, monthly, totalPaid, totalInterest: Math.max(0, totalPaid - principal) };
+}
 
 export const SCENARIOS = Object.freeze(['best', 'base', 'cash']);
 
@@ -49,8 +74,22 @@ export function normalize(raw) {
   n.pension = Math.max(0, num(n.pension, 0));
   n.extraMonthly = Math.max(0, num(n.extraMonthly, 0));
   n.goals = (Array.isArray(n.goals) ? n.goals : [])
-    .map((g) => ({ age: Math.round(num(g.age, n.age)), amount: Math.max(0, num(g.amount, 0)), label: g.label || '' }))
+    .map((g) => {
+      const out = { age: Math.round(num(g.age, n.age)), amount: Math.max(0, num(g.amount, 0)), label: g.label || '', kind: g.kind || 'cash' };
+      if (g.finance && typeof g.finance === 'object') {
+        out.finance = {
+          downPct: clamp(num(g.finance.downPct, 0), 0, 100),
+          ratePct: clamp(num(g.finance.ratePct, 0), 0, 60),
+          years: clamp(num(g.finance.years, 1), 0.25, 40),
+          flat: !!g.finance.flat,
+        };
+      }
+      return out;
+    })
     .filter((g) => g.amount > 0 && g.age >= n.age && g.age <= n.endAge);
+  n.loans = (Array.isArray(n.loans) ? n.loans : [])
+    .map((l) => ({ label: l.label || '', monthly: Math.max(0, num(l.monthly, 0)), monthsLeft: Math.max(0, Math.round(num(l.monthsLeft, 0))) }))
+    .filter((l) => l.monthly > 0 && l.monthsLeft > 0);
   return n;
 }
 
@@ -89,11 +128,19 @@ export function project(raw, scenario = 'base') {
   let atRetire = null;
   const peak = { age: p.age, total: cash + inv };
   const series = [{ age: p.age, cash, invest: inv, total: cash + inv }];
+  // lump sums (cash purchases and down payments) by month, and the monthly installment schedule
   const goalsByMonth = new Map();
+  const installments = new Float64Array(months + 2);
+  const addInstallment = (from, count, amount) => { for (let k = 0; k < count; k++) { const idx = from + k; if (idx >= 1 && idx <= months) installments[idx] += amount; } };
   for (const g of p.goals) {
     const m = (g.age - p.age) * 12;
-    goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + g.amount);
+    if (g.finance) {
+      const terms = loanTerms({ price: g.amount, ...g.finance });
+      goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + terms.down);
+      addInstallment(m + 1, terms.months, terms.monthly);
+    } else goalsByMonth.set(m, (goalsByMonth.get(m) || 0) + g.amount);
   }
+  for (const l of p.loans) addInstallment(1, l.monthsLeft, l.monthly);
 
   const withdraw = (amt) => {
     if (cash >= amt) { cash -= amt; return; }
@@ -110,7 +157,7 @@ export function project(raw, scenario = 'base') {
     const exp = p.expense * (retired ? p.retireSpendPct / 100 : 1) * infl;
     const pens = retired ? p.pension * infl : 0;
     const extra = retired ? 0 : p.extraMonthly;
-    const net = salary + pens + extra - exp;
+    const net = salary + pens + extra - exp - installments[m];
 
     // returns accrue on balances held during the month
     cash *= gCash;
@@ -128,7 +175,7 @@ export function project(raw, scenario = 'base') {
       withdraw(-net);
     }
 
-    if (goalsByMonth.has(m)) withdraw(goalsByMonth.get(m));
+    if (goalsByMonth.has(m - 1)) withdraw(goalsByMonth.get(m - 1)); // purchase happens at the start of that month
 
     const total = cash + inv;
     const ageAfter = p.age + m / 12;
@@ -138,7 +185,8 @@ export function project(raw, scenario = 'base') {
     if (m % 12 === 0) series.push({ age: Math.round(ageAfter), cash, invest: inv, total });
   }
   if (atRetire === null) atRetire = series.find((r) => r.age === p.retireAge)?.total ?? 0;
-  return { series, runsOutAge, atRetire, atEnd: series[series.length - 1].total, peak, params: p, scenario };
+  const installmentNow = p.loans.reduce((t, l) => t + l.monthly, 0);
+  return { series, runsOutAge, atRetire, atEnd: series[series.length - 1].total, peak, params: p, scenario, installmentNow };
 }
 
 export function projectAll(raw) {
@@ -197,5 +245,7 @@ export function summarize(raw) {
     retireLater: solveRetireLater(p),
     expenseCut: solveExpenseCut(p),
     surplus: p.income - p.expense,
+    installmentNow: p.loans.reduce((t, l) => t + l.monthly, 0),
+    goalTerms: p.goals.map((g) => (g.finance ? loanTerms({ price: g.amount, ...g.finance }) : null)),
   };
 }

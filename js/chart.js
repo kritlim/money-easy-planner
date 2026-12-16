@@ -23,7 +23,7 @@ function niceStep(range, target = 4) {
 /**
  * Draws the chart. Returns geometry so the caller can map pointer x -> age.
  */
-export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Prompt' }) {
+export function drawChart(canvas, { results, params, fmt, labels, hoverAge = null, font = 'Prompt', events = [] }) {
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const W = canvas.clientWidth, H = canvas.clientHeight;
   if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
@@ -116,6 +116,25 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
     roundRect(ctx, lx, y0 - 2, w, 18, 6); ctx.fill(); ctx.stroke();
     ctx.fillStyle = COLORS[o.s]; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
     ctx.fillText(label, lx + 6, y0 + 7);
+  }
+
+  // purchase markers on the base line (cash = solid dot, financed = ring)
+  ctx.font = `10.5px "${font}", system-ui, sans-serif`; ctx.textBaseline = 'bottom';
+  let lastLx = -999;
+  for (const e of [...events].sort((a, b) => a.age - b.age)) {
+    if (e.age < aMin || e.age > aMax) continue;
+    const r = results.base.series.find((q) => q.age === e.age); if (!r) continue;
+    const x = X(e.age), y = Y(Math.max(0, r.total));
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = e.financed ? '#fff' : '#f58220'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = '#f58220'; ctx.stroke();
+    const label = String(e.label).slice(0, 10);
+    const lw = ctx.measureText(label).width;
+    let lx = Math.min(Math.max(x - lw / 2, x0), x1 - lw);
+    if (lx < lastLx + 6) continue; // skip a label that would collide
+    lastLx = lx + lw;
+    ctx.fillStyle = '#dc6f10'; ctx.textAlign = 'left';
+    ctx.fillText(label, lx, y - 8);
   }
 
   // hover crosshair

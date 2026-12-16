@@ -70,3 +70,38 @@ test('engine is fast enough for live redraw (3 scenarios + solvers < 50 ms)', ()
   summarize(DEFAULTS);
   assert.ok(performance.now() - t0 < 50);
 });
+
+import { loanTerms, FINANCE_PRESETS } from '../js/engine.js';
+
+test('loanTerms: flat vs reducing-balance, and zero down means a bigger loan', () => {
+  const flat = loanTerms({ price: 800000, downPct: 15, ratePct: 2.5, years: 7, flat: true });
+  assert.equal(Math.round(flat.down), 120000);
+  assert.equal(flat.months, 84);
+  assert.ok(Math.abs(flat.monthly - (680000 + 680000 * 0.025 * 7) / 84) < 0.01);
+  const eff = loanTerms({ price: 3000000, downPct: 10, ratePct: 6, years: 30, flat: false });
+  assert.ok(eff.monthly > 16000 && eff.monthly < 16300); // standard amortisation ≈ 16,189
+  const noDown = loanTerms({ price: 3000000, downPct: 0, ratePct: 6, years: 30, flat: false });
+  assert.ok(noDown.monthly > eff.monthly && noDown.totalInterest > eff.totalInterest);
+  const cash = loanTerms({ price: 100000, downPct: 100, ratePct: 6, years: 5 });
+  assert.equal(cash.monthly, 0);
+});
+
+test('a financed purchase costs more over the plan than a cash one, but hurts less at purchase time', () => {
+  const base = { ...DEFAULTS, savings: 1500000 };
+  const cash = project({ ...base, goals: [{ age: 40, amount: 1000000, label: 'car' }] }, 'base');
+  const fin = project({ ...base, goals: [{ age: 40, amount: 1000000, label: 'car', finance: FINANCE_PRESETS.car }] }, 'base');
+  const at = (r, a) => r.series.find((x) => x.age === a).total;
+  assert.ok(at(fin, 41) > at(cash, 41));          // right after buying, the financed path keeps more money
+  assert.ok(at(fin, 60) < at(cash, 60));          // but interest means less money later on
+});
+
+test('existing installments drain money until they end', () => {
+  const none = project(DEFAULTS, 'base');
+  const loan = project({ ...DEFAULTS, loans: [{ label: 'car', monthly: 8000, monthsLeft: 36 }] }, 'base');
+  const at = (r, a) => r.series.find((x) => x.age === a).total;
+  const gap33 = at(none, 33) - at(loan, 33);
+  const gap40 = at(none, 40) - at(loan, 40);
+  assert.ok(gap33 > 8000 * 36 * 0.95);
+  assert.ok(gap40 > gap33);                        // the gap keeps compounding, never shrinks
+  assert.equal(loan.installmentNow, 8000);
+});

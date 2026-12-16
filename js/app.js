@@ -1,6 +1,6 @@
-// Money Easy Planner: two steps. 1) น้องเติม asks for six numbers. 2) the chart and what it means.
+// Money Easy Planner: two steps. 1) น้องเติม asks for six numbers (plus any installments being paid). 2) the chart and what it means.
 import { CONFIG } from './config.js';
-import { DEFAULTS, summarize, project, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
+import { DEFAULTS, summarize, project, loanTerms, FINANCE_PRESETS, BEST_CASE_BONUS, BUFFER_MONTHS } from './engine.js';
 import { STR, makeFmt } from './i18n.js';
 import { drawChart, COLORS, SERIES } from './chart.js';
 import { ic } from './icons.js';
@@ -14,12 +14,13 @@ const URL_KEYS = { age: 'a', retireAge: 'r', income: 'i', expense: 'e', savings:
 const RATE_KEYS = new Set(['savingsRate', 'growth', 'inflation', 'salaryGrowth']);
 const PLACEHOLDER = { age: '35', retireAge: '60', income: '40,000', expense: '25,000', savings: '200,000', invest: '100,000' };
 const GROUP_ICON = { you: 'user', monthly: 'wallet', savings: 'piggy', invest: 'sprout' };
+const KIND_ICON = { cash: 'coin', home: 'home', car: 'car', other: 'card' };
 const STORE_KEY = 'mep.plan.v2';
 
 const state = {
   lang: 'th',
   step: 'start',                 // 'start' | 'result'
-  plan: { ...DEFAULTS, goals: [] },
+  plan: { ...DEFAULTS, goals: [], loans: [] },
   entered: new Set(),            // which amount fields the person has typed
   summary: null,
   hoverAge: null,
@@ -27,6 +28,7 @@ const state = {
   inClient: false,
   profileName: null,
   foldOpen: false,
+  loansOpen: false,
 };
 let t = STR.th, fmt = makeFmt('th'), geom = null;
 
@@ -34,16 +36,26 @@ let t = STR.th, fmt = makeFmt('th'), geom = null;
 function planFromUrl() {
   const q = new URLSearchParams(location.search);
   if (![...q.keys()].some((k) => Object.values(URL_KEYS).includes(k))) return null;
-  const p = { goals: [] };
+  const p = { goals: [], loans: [] };
   for (const [k, short] of Object.entries(URL_KEYS)) if (q.has(short)) p[k] = Number(q.get(short));
-  for (const g of q.getAll('gl')) { const [age, amount, label] = g.split(':'); p.goals.push({ age: +age, amount: +amount, label: label ? decodeURIComponent(label) : '' }); }
+  for (const g of q.getAll('gl')) {
+    const [age, amount, label, kind, down, rate, years, flat] = g.split(':');
+    const goal = { age: +age, amount: +amount, label: label ? decodeURIComponent(label) : '', kind: kind || 'cash' };
+    if (kind && kind !== 'cash') goal.finance = { downPct: +down, ratePct: +rate, years: +years, flat: flat === '1' };
+    p.goals.push(goal);
+  }
+  for (const l of q.getAll('ln')) { const [monthly, monthsLeft, label] = l.split(':'); p.loans.push({ monthly: +monthly, monthsLeft: +monthsLeft, label: label ? decodeURIComponent(label) : '' }); }
   if (q.get('lang')) p._lang = q.get('lang');
   return p;
 }
 function planToQuery(plan, lang) {
   const q = new URLSearchParams();
   for (const [k, short] of Object.entries(URL_KEYS)) if (plan[k] !== DEFAULTS[k]) q.set(short, String(plan[k]));
-  for (const g of plan.goals || []) q.append('gl', `${g.age}:${g.amount}:${encodeURIComponent(g.label || '')}`);
+  for (const g of plan.goals || []) {
+    const f = g.finance;
+    q.append('gl', [g.age, g.amount, encodeURIComponent(g.label || ''), g.kind || 'cash', f ? f.downPct : '', f ? f.ratePct : '', f ? f.years : '', f ? (f.flat ? 1 : 0) : ''].join(':'));
+  }
+  for (const l of plan.loans || []) q.append('ln', [l.monthly, l.monthsLeft, encodeURIComponent(l.label || '')].join(':'));
   q.set('lang', lang);
   return q.toString();
 }
@@ -55,6 +67,7 @@ const parseNum = (s) => { const v = parseFloat(String(s).replace(/[^0-9.\-]/g, '
 const showNum = (key, v) => (RATE_KEYS.has(key) || key === 'age' || key === 'retireAge' || key === 'endAge' ? String(v) : fmt.int(v));
 const complete = () => AMOUNT_KEYS.every((k) => state.entered.has(k));
 const mood = () => { const s = state.summary; if (!s) return 'happy'; return s.lastsTo.base === null ? 'cheer' : (s.lastsTo.base >= s.params.retireAge + 10 ? 'think' : 'worry'); };
+const normalizePlan = () => { const p = summarize(state.plan).params; state.plan = { ...p, goals: state.plan.goals, loans: state.plan.loans }; };
 function toast(msg) { const el = $('#toast'); el.textContent = msg; el.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(() => { el.hidden = true; }, 1800); }
 
 function say(text) {
@@ -78,23 +91,99 @@ function bindField(root, key, onChange) {
   });
   input.addEventListener('blur', () => {
     if (!state.entered.has(key) && AMOUNT_KEYS.includes(key)) return;
-    const p = summarize(state.plan).params; state.plan = { ...p, goals: state.plan.goals };
+    normalizePlan();
     input.value = showNum(key, state.plan[key]);
   });
   input.addEventListener('focus', () => input.select());
+}
+// a small labelled input inside item rows; onChange gets the parsed number (or the raw string for text)
+function miniField(label, value, unit, { text = false, ph = '' } = {}) {
+  return `<div class="field"><label>${esc(label)}</label><div class="unit"><input ${text ? '' : 'inputmode="decimal"'} autocomplete="off" placeholder="${esc(ph)}" value="${esc(value)}">${unit ? `<span>${esc(unit)}</span>` : ''}</div></div>`;
+}
+function bindMini(input, onChange, { text = false, format = null } = {}) {
+  input.addEventListener('input', () => { if (text) { onChange(input.value); return; } const v = parseNum(input.value); if (!Number.isNaN(v)) onChange(v); });
+  if (format) input.addEventListener('blur', () => { input.value = format(); });
+  input.addEventListener('focus', () => { if (!text) input.select(); });
+}
+
+// ---------- installments being paid today ----------
+function loansHtml() {
+  return state.plan.loans.map((l, i) => `<div class="item" data-i="${i}">
+    <div class="g3">${miniField(t.loans.label, l.label || '', '', { text: true, ph: t.loans.labelPh })}${miniField(t.loans.monthly, fmt.int(l.monthly), '฿')}${miniField(t.loans.yearsLeft, String(Math.round((l.monthsLeft / 12) * 10) / 10), t.years || 'yrs')}</div>
+    <div class="rowx"><span class="terms"></span><button class="x" type="button">${ic('trash')} ${esc(t.remove)}</button></div></div>`).join('');
+}
+function renderLoans(box, onChange) {
+  box.innerHTML = loansHtml();
+  box.querySelectorAll('.item').forEach((row) => {
+    const l = state.plan.loans[+row.dataset.i];
+    const [lbl, mon, yrs] = row.querySelectorAll('input');
+    bindMini(lbl, (v) => { l.label = v; store(); }, { text: true });
+    bindMini(mon, (v) => { l.monthly = v; onChange(); }, { format: () => fmt.int(l.monthly) });
+    bindMini(yrs, (v) => { l.monthsLeft = Math.round(v * 12); onChange(); });
+    row.querySelector('.x').addEventListener('click', () => { state.plan.loans.splice(+row.dataset.i, 1); renderLoans(box, onChange); onChange(); });
+  });
+}
+
+// ---------- big purchases ahead (cash or financed) ----------
+function goalTermsText(g) {
+  const s = state.summary, free = s ? s.surplus - s.installmentNow : null;
+  if (!g.finance) return { text: t.purchase.cashNote(fmt.money(g.amount)), heavy: false };
+  const tm = loanTerms({ price: g.amount, ...g.finance });
+  let text = t.purchase.terms(fmt.money(tm.down), fmt.moneyFull(tm.monthly), g.finance.years, fmt.money(tm.totalInterest)), heavy = false;
+  if (free !== null && tm.monthly > Math.max(0, free)) { heavy = true; text += ` · ${t.purchase.heavy(fmt.moneyFull(tm.monthly), fmt.moneyFull(Math.max(0, free)))}`; }
+  return { text, heavy };
+}
+function goalsHtml() {
+  return state.plan.goals.map((g, i) => {
+    const kind = g.kind || 'cash', f = g.finance;
+    const kinds = Object.keys(t.purchase.kinds).map((k) => `<button class="chip ${k === kind ? 'on' : ''}" type="button" data-kind="${k}">${ic(KIND_ICON[k])} ${esc(t.purchase.kinds[k])}</button>`).join('');
+    const terms = goalTermsText(g);
+    return `<div class="item" data-i="${i}">
+      <div class="kinds">${kinds}</div>
+      <div class="g3">${miniField(t.purchase.age, String(g.age), t.years || 'yrs')}${miniField(t.purchase.price, fmt.int(g.amount), '฿')}${miniField(t.purchase.label, g.label || '', '', { text: true, ph: t.purchase.labelPh })}</div>
+      ${f ? `<div class="g3">${miniField(t.purchase.down, String(f.downPct), '%')}${miniField(t.purchase.rate, String(f.ratePct), f.flat ? t.purchase.rateFlat : t.purchase.rateEff)}${miniField(t.purchase.years, String(f.years), t.years || 'yrs')}</div>` : ''}
+      <div class="rowx"><span class="terms ${terms.heavy ? 'heavy' : ''}">${esc(terms.text)}</span><button class="x" type="button">${ic('trash')} ${esc(t.remove)}</button></div></div>`;
+  }).join('');
+}
+function renderGoals(onChange) {
+  const box = $('#goals'); if (!box) return;
+  box.innerHTML = goalsHtml();
+  box.querySelectorAll('.item').forEach((row) => {
+    const g = state.plan.goals[+row.dataset.i];
+    row.querySelectorAll('[data-kind]').forEach((b) => b.addEventListener('click', () => {
+      g.kind = b.dataset.kind;
+      if (g.kind === 'cash') delete g.finance; else g.finance = { ...FINANCE_PRESETS[g.kind] };
+      onChange(); renderGoals(onChange);
+    }));
+    const inputs = row.querySelectorAll('input');
+    const refreshTerms = () => { const tm = goalTermsText(g); const cur = row.querySelector('.terms'); cur.textContent = tm.text; cur.className = `terms ${tm.heavy ? 'heavy' : ''}`; };
+    const change = (fn) => (v) => { fn(v); onChange(); refreshTerms(); };
+    bindMini(inputs[0], change((v) => { g.age = v; }));
+    bindMini(inputs[1], change((v) => { g.amount = v; }), { format: () => fmt.int(g.amount) });
+    bindMini(inputs[2], (v) => { g.label = v; store(); }, { text: true });
+    if (g.finance) {
+      bindMini(inputs[3], change((v) => { g.finance.downPct = v; }));
+      bindMini(inputs[4], change((v) => { g.finance.ratePct = v; }));
+      bindMini(inputs[5], change((v) => { g.finance.years = v; }));
+    }
+    row.querySelector('.x').addEventListener('click', () => { state.plan.goals.splice(+row.dataset.i, 1); onChange(); renderGoals(onChange); });
+  });
 }
 
 // ---------- step 1: ask ----------
 function renderStart() {
   const root = $('#app');
   const v = (k) => (state.entered.has(k) ? showNum(k, state.plan[k]) : '');
+  const hasLoans = state.plan.loans.length > 0 || state.loansOpen;
   root.innerHTML = `<section class="view">
     ${say(state.profileName ? t.askHello(state.profileName) : t.ask)}
     <div class="card">
       <div class="fgroup"><h3><span class="ico-badge">${ic(GROUP_ICON.you)}</span>${esc(t.groups.you)}</h3>
         <div class="grid g2">${fieldHtml('age', { placeholder: PLACEHOLDER.age, value: v('age') })}${fieldHtml('retireAge', { placeholder: PLACEHOLDER.retireAge, value: v('retireAge') })}</div></div>
       <div class="fgroup"><h3><span class="ico-badge">${ic(GROUP_ICON.monthly)}</span>${esc(t.groups.monthly)}</h3>
-        <div class="grid g2">${fieldHtml('income', { placeholder: PLACEHOLDER.income, value: v('income') })}${fieldHtml('expense', { placeholder: PLACEHOLDER.expense, value: v('expense') })}</div></div>
+        <div class="grid g2">${fieldHtml('income', { placeholder: PLACEHOLDER.income, value: v('income') })}${fieldHtml('expense', { placeholder: PLACEHOLDER.expense, value: v('expense'), hint: t.expenseHint })}</div>
+        <div id="loansStart" ${hasLoans ? '' : 'hidden'}><div class="subhead"><span class="small muted">${esc(t.loans.title)}</span></div><div id="loans"></div><button class="btn ghost sm" id="addLoan" type="button">${ic('plus')}${esc(t.loans.addShort)}</button></div>
+        <button class="chip" id="showLoans" type="button" ${hasLoans ? 'hidden' : ''}>${ic('card')} ${esc(t.loans.add)}</button></div>
       <div class="fgroup"><h3><span class="ico-badge">${ic(GROUP_ICON.savings)}</span>${esc(t.groups.savings)}</h3>
         <div class="grid g2">${fieldHtml('savings', { placeholder: PLACEHOLDER.savings, value: v('savings') })}${fieldHtml('savingsRate', { value: showNum('savingsRate', state.plan.savingsRate), hint: t.rateHint })}</div></div>
       <div class="fgroup"><h3><span class="ico-badge orange">${ic(GROUP_ICON.invest)}</span>${esc(t.groups.invest)}</h3>
@@ -106,12 +195,17 @@ function renderStart() {
   </section>`;
   for (const k of BASIC_KEYS) bindField(root, k, () => { $('#go').disabled = !complete(); });
   $('#go').disabled = !complete();
+  const loansBox = $('#loans');
+  const addLoan = () => { state.plan.loans.push({ label: '', monthly: 5000, monthsLeft: 36 }); renderLoans(loansBox, store); store(); loansBox.querySelector('.item:last-child input')?.focus(); };
+  renderLoans(loansBox, store);
+  $('#showLoans').addEventListener('click', () => { state.loansOpen = true; $('#loansStart').hidden = false; $('#showLoans').hidden = true; if (!state.plan.loans.length) addLoan(); });
+  $('#addLoan').addEventListener('click', addLoan);
   $('#go').addEventListener('click', () => {
     if (!complete()) { for (const k of AMOUNT_KEYS) if (!state.entered.has(k)) $(`[data-f="${k}"]`, root).classList.add('miss'); $(`[data-f="${AMOUNT_KEYS.find((k) => !state.entered.has(k))}"] input`, root)?.focus(); return; }
-    const p = summarize(state.plan).params; state.plan = { ...p, goals: state.plan.goals };
+    normalizePlan();
     state.step = 'result'; store(); render(); window.scrollTo({ top: 0 });
   });
-  const inputs = [...root.querySelectorAll('input')];
+  const inputs = [...root.querySelectorAll('.fgroup > .grid input')];
   inputs.forEach((el, i) => el.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); (inputs[i + 1] || $('#go')).focus(); } }));
 }
 
@@ -131,7 +225,8 @@ function notesHtml() {
     move = c.moveFine(fmt.moneyFull(bump), fmt.money(extraEnd));
   } else {
     const o = [];
-    if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= Math.max(0, p.income - p.expense) + p.income * 0.1) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
+    const free = Math.max(0, p.income - p.expense - s.installmentNow);
+    if (s.extraNeeded !== null && s.extraNeeded > 0 && s.extraNeeded <= free + p.income * 0.1) o.push(c.moveExtra(fmt.moneyFull(s.extraNeeded)));
     if (s.expenseCut !== null && s.expenseCut > 0 && s.expenseCut <= p.expense * 0.5) o.push(c.moveCut(fmt.moneyFull(s.expenseCut)));
     if (s.retireLater !== null && s.retireLater > 0 && s.retireLater <= 15) o.push(c.moveLater(s.retireLater, p.retireAge + s.retireLater));
     move = o.length ? o.slice(0, 2).join(' · ') : c.moveNone;
@@ -142,43 +237,54 @@ function notesHtml() {
 
 /** Monthly spending in the first year after retirement, in future baht (what the retireSpendPct field controls). */
 function retireSpend(p) { return p.expense * (p.retireSpendPct / 100) * Math.pow(1 + p.inflation / 100, p.retireAge - p.age); }
+function heroSubHtml() {
+  const s = state.summary, p = s.params;
+  const lines = [t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)), t.spendAfter(fmt.moneyFull(retireSpend(p)))];
+  if (s.installmentNow > 0) lines.push(t.loans.now(fmt.moneyFull(s.installmentNow)));
+  return lines.map(esc).join('<br>');
+}
 
 function renderResult() {
   recompute();
   const root = $('#app'), s = state.summary, p = s.params, c = t.cards;
   const last = s.lastsTo.base;
-  const cardsHtml = () => notesHtml();
   root.innerHTML = `<section class="view">
     ${say(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}
     <div class="card">
       <div class="hero-k">${esc(t.headline)}</div>
       <div class="hero-n ${last !== null ? 'short' : ''}"><b id="lastAge">${last === null ? esc(t.beyond(p.endAge)) : Math.floor(last)}</b><span>${esc(t.years)}</span></div>
-      <div class="hero-sub">${esc(t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)))}<br>${esc(t.spendAfter(fmt.moneyFull(retireSpend(p))))}</div>
+      <div class="hero-sub">${heroSubHtml()}</div>
       <div class="chart-wrap"><canvas id="chart" role="img" aria-label="${esc(t.chartAria)}"></canvas><div class="tip" id="tip" hidden></div></div>
       <ul class="legend">${SERIES.map((k) => `<li style="--c:${COLORS[k]}"><b>${esc(t.series[k])}</b>${esc(t.lastsTo(s.lastsTo[k]))}</li>`).join('')}</ul>
     </div>
     <div class="tiles">${SERIES.map((k) => `<div class="tile" style="--c:${COLORS[k]}"><div class="k">${esc(t.series[k])}</div><div class="v num">${esc(fmt.money(s.atRetire[k]))}</div><div class="s">${esc(c.atAge(p.retireAge))}</div></div>`).join('')}</div>
-    <div class="card"><div class="stack" id="notes">${cardsHtml()}</div></div>
+    <div class="card"><div class="stack" id="notes">${notesHtml()}</div></div>
     <div class="card"><details class="fold" id="fold" ${state.foldOpen ? 'open' : ''}><summary><span class="ico-badge">${ic('pencil')}</span>${esc(t.moreBtn)}</summary>
       <div class="stack" style="margin-top:14px">
         <div class="grid g2">${DETAIL_KEYS.map((k) => fieldHtml(k, { value: showNum(k, p[k]) })).join('')}</div>
-        <h3 class="h-ic"><span class="ico-badge orange">${ic('flag')}</span>${esc(t.goalsTitle)}</h3>
-        <div id="goals" class="stack"></div>
+        <h3 class="h-ic"><span class="ico-badge">${ic('card')}</span>${esc(t.loans.title)}</h3>
+        <div id="loans"></div>
+        <button class="btn ghost sm" id="addLoan" type="button">${ic('plus')}${esc(t.loans.addShort)}</button>
+        <h3 class="h-ic"><span class="ico-badge orange">${ic('flag')}</span>${esc(t.purchase.title)}</h3>
+        <div id="goals"></div>
         <button class="btn ghost sm" id="addGoal" type="button">${ic('plus')}${esc(t.addGoal)}</button>
       </div></details></div>
     <div class="actions">
       <button class="btn orange big" id="destBtn" type="button">${ic('route')}${esc(CONFIG.DESTINATION[state.lang])}</button>
       <div class="row3"><button class="btn ghost" id="editBtn" type="button">${ic('pencil')}${esc(t.actions.edit)}</button><button class="btn ghost" id="shareBtn" type="button">${ic('globe')}${esc(t.actions.share)}</button><button class="btn ghost" id="talkBtn" type="button">${ic('chat')}${esc(t.actions.talk)}</button></div>
     </div>
-    <footer class="foot"><h3>${esc(t.assumptionsTitle)}</h3><ul>${t.assumptions(p, BEST_CASE_BONUS, BUFFER_MONTHS).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
+    <footer class="foot"><h3>${esc(t.assumptionsTitle)}</h3><ul>${[...t.assumptions(p, BEST_CASE_BONUS, BUFFER_MONTHS), t.assumptionLoans].map((l) => `<li>${esc(l)}</li>`).join('')}</ul>
       <p>${esc(t.disclaimer)}</p><p class="provider">${esc(t.provider(CONFIG.PROVIDER, CONFIG.SUPPORT_EMAIL))}</p></footer>
   </section>`;
 
   $('#fold').addEventListener('toggle', () => { state.foldOpen = $('#fold').open; });
   const live = () => { recompute(); refreshResult(); store(); };
   for (const k of DETAIL_KEYS) bindField(root, k, live);
+  const loansBox = $('#loans');
+  renderLoans(loansBox, live);
+  $('#addLoan').addEventListener('click', () => { state.plan.loans.push({ label: '', monthly: 5000, monthsLeft: 36 }); renderLoans(loansBox, live); live(); });
   renderGoals(live);
-  $('#addGoal').addEventListener('click', () => { state.plan.goals.push({ age: Math.min(state.plan.age + 5, state.plan.endAge), amount: 500000, label: '' }); renderGoals(live); live(); });
+  $('#addGoal').addEventListener('click', () => { state.plan.goals.push({ age: Math.min(state.plan.age + 5, state.plan.endAge), amount: 500000, label: '', kind: 'cash' }); renderGoals(live); live(); });
   $('#editBtn').addEventListener('click', () => { state.step = 'start'; store(); render(); window.scrollTo({ top: 0 }); });
   $('#shareBtn').addEventListener('click', onShare);
   $('#talkBtn').addEventListener('click', onTalk);
@@ -189,40 +295,24 @@ function renderResult() {
   store();
 }
 
-/** Light refresh after a detail edit: numbers and chart only, so open inputs keep focus. */
+/** Light refresh after a detail edit: numbers, notes and chart only, so open inputs keep focus. */
 function refreshResult() {
   const s = state.summary, p = s.params, last = s.lastsTo.base;
   $('#lastAge').textContent = last === null ? t.beyond(p.endAge) : String(Math.floor(last));
   $('.hero-n').classList.toggle('short', last !== null);
-  $('.hero-sub').innerHTML = `${esc(t.headlineSub(p.retireAge, fmt.money(s.atRetire.base)))}<br>${esc(t.spendAfter(fmt.moneyFull(retireSpend(p))))}`;
-  $('#notes').innerHTML = notesHtml();
+  $('.hero-sub').innerHTML = heroSubHtml();
   $('.say .txt').innerHTML = t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge);
   [...document.querySelectorAll('.legend li')].forEach((li, i) => { li.lastChild.textContent = t.lastsTo(s.lastsTo[SERIES[i]]); });
   [...document.querySelectorAll('.tile .v')].forEach((el, i) => { el.textContent = fmt.money(s.atRetire[SERIES[i]]); });
+  $('#notes').innerHTML = notesHtml();
   paint();
-}
-
-function renderGoals(onChange) {
-  const box = $('#goals'); if (!box) return; box.innerHTML = '';
-  state.plan.goals.forEach((g, i) => {
-    const row = document.createElement('div'); row.className = 'goal';
-    row.innerHTML = `<div class="field"><label>${esc(t.goalAge)}</label><div class="unit"><input inputmode="numeric" value="${g.age}"></div></div>
-      <div class="field"><label>${esc(t.goalAmount)}</label><div class="unit"><input inputmode="decimal" value="${fmt.int(g.amount)}"></div></div>
-      <div class="field"><label>&nbsp;</label><div class="unit"><input placeholder="${esc(t.goalLabel)}" value="${esc(g.label || '')}"></div></div>
-      <button class="x" type="button" aria-label="${esc(t.remove)}">✕</button>`;
-    const [ageIn, amtIn, lblIn] = row.querySelectorAll('input');
-    ageIn.addEventListener('input', () => { const v = parseNum(ageIn.value); if (!Number.isNaN(v)) { g.age = v; onChange(); } });
-    amtIn.addEventListener('input', () => { const v = parseNum(amtIn.value); if (!Number.isNaN(v)) { g.amount = v; onChange(); } });
-    amtIn.addEventListener('blur', () => { amtIn.value = fmt.int(g.amount); });
-    lblIn.addEventListener('input', () => { g.label = lblIn.value; store(); });
-    row.querySelector('.x').addEventListener('click', () => { state.plan.goals.splice(i, 1); renderGoals(onChange); onChange(); });
-    box.appendChild(row);
-  });
 }
 
 function paint() {
   const canvas = $('#chart'); if (!canvas) return;
-  geom = drawChart(canvas, { results: state.summary.results, params: state.summary.params, fmt, labels: { retireMarker: t.retireMarker, series: t.series }, hoverAge: state.hoverAge });
+  const p = state.summary.params;
+  const events = p.goals.map((g) => ({ age: g.age, label: g.label || t.purchase.kinds[g.kind || 'cash'], financed: !!g.finance }));
+  geom = drawChart(canvas, { results: state.summary.results, params: p, fmt, labels: { retireMarker: t.retireMarker, series: t.series }, hoverAge: state.hoverAge, events });
   const tip = $('#tip');
   if (geom.hover) {
     const h = geom.hover;
@@ -313,8 +403,10 @@ function boot() {
   const q = new URLSearchParams(location.search);
   const fromUrl = planFromUrl(), stored = loadStored(), src = q.get('src') || '';
   if (fromUrl) { const { _lang, ...p } = fromUrl; state.plan = { ...DEFAULTS, ...p }; AMOUNT_KEYS.forEach((k) => state.entered.add(k)); state.step = 'result'; if (_lang === 'en' || _lang === 'th') state.lang = _lang; }
-  else if (stored?.plan) { state.plan = { ...DEFAULTS, ...stored.plan }; (stored.entered || []).forEach((k) => state.entered.add(k)); if (stored.lang) state.lang = stored.lang; state.step = complete() && src !== 'richmenu' ? 'result' : 'start'; }
+  else if (stored?.plan) { state.plan = { ...DEFAULTS, goals: [], loans: [], ...stored.plan }; (stored.entered || []).forEach((k) => state.entered.add(k)); if (stored.lang) state.lang = stored.lang; state.step = complete() && src !== 'richmenu' ? 'result' : 'start'; }
   else if (navigator.language && !navigator.language.startsWith('th')) state.lang = 'en';
+  if (!Array.isArray(state.plan.loans)) state.plan.loans = [];
+  if (!Array.isArray(state.plan.goals)) state.plan.goals = [];
   t = STR[state.lang]; fmt = makeFmt(state.lang); document.documentElement.lang = state.lang;
   $('#lang').textContent = state.lang === 'th' ? 'EN' : 'ไทย';
   $('#lang').addEventListener('click', () => setLang(state.lang === 'th' ? 'en' : 'th'));
