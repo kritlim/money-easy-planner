@@ -47,7 +47,7 @@ export function hydrate3d(root = document) {
     const mv = document.createElement('model-viewer');
     const attrs = {
       src: SRC, alt: 'น้องเติม', 'interaction-prompt': 'none', 'disable-zoom': '', 'disable-pan': '', 'disable-tap': '',
-      'shadow-intensity': '0', exposure: '1.2', 'animation-crossfade-duration': '280', 'environment-image': 'neutral', 'tone-mapping': 'neutral',
+      'shadow-intensity': '0', exposure: '1.2', 'animation-crossfade-duration': '400', 'environment-image': 'neutral', 'tone-mapping': 'neutral',
       'camera-orbit': bust ? '0deg 86deg 1.9m' : '0deg 82deg 2.6m', 'field-of-view': bust ? '26deg' : '30deg', 'camera-target': bust ? '0m 0.92m 0m' : '0m 0.6m 0m',
     };
     for (const [k, v] of Object.entries(attrs)) mv.setAttribute(k, v);
@@ -55,10 +55,14 @@ export function hydrate3d(root = document) {
     host.append(mv);
     const actor = makeActor(mv);
     host._actor = actor;
-    mv.addEventListener('load', () => {
+    mv.addEventListener('load', async () => {
+      // 1) pose the model exactly like the still (Idle, t=0) BEFORE revealing it, so the still -> live swap is seamless
+      try { mv.animationName = 'Idle'; mv.play(); await new Promise((r) => requestAnimationFrame(r)); mv.pause(); mv.currentTime = 0; await new Promise((r) => requestAnimationFrame(r)); } catch { /* keep going */ }
       actor.ready = true; mv.style.opacity = '1';
       host.querySelectorAll('.m3d-fallback').forEach((s) => { s.style.opacity = '0'; });
-      if (REDUCE) { mv.animationName = 'Idle'; mv.pause(); } else { actor.mood(host.dataset.mood || 'idle'); actor.start(); }
+      if (REDUCE) return;
+      // 2) only once the cross-fade has finished, let the idle breathing continue and the mood gesture start
+      setTimeout(() => { try { mv.play({ repetitions: Infinity }); } catch { /* ignore */ } actor.mood(host.dataset.mood || 'idle'); actor.start(); }, 500);
     });
     mv.addEventListener('error', () => { mv.remove(); host._actor = null; });
   });

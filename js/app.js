@@ -157,7 +157,7 @@ function renderStart() {
       <button class="chip" id="showLoans" type="button" ${hasLoans ? 'hidden' : ''} style="margin-top:10px">${ic('card')} ${esc(t.loans.add)}</button>` : ''}</div>`;
   root.innerHTML = `<section class="view">
     <div class="welcome card">
-      <div class="port lg"><div class="m3d" data-frame="full" data-mood="happy"><img class="m3d-fallback" src="mascot/nong-term-poster.png" alt=""></div></div>
+      <div class="port lg"><div class="m3d" data-frame="full" data-mood="happy"><img class="m3d-fallback" src="mascot/nong-term-still.webp" alt=""></div></div>
       <div class="txt"><div class="who">${esc(t.mascot)}</div><div class="say" id="sayStart">${esc(state.profileName ? t.askHello(state.profileName) : t.ask)}</div></div>
     </div>
     <div class="card">
@@ -193,7 +193,7 @@ function heroHtml() {
   return `<div class="k">${esc(t.headline)}</div>
     <div class="n"><b id="lastAge">${last === null ? esc(t.beyond(p.endAge)) : Math.floor(last)}</b><span>${esc(t.years)}</span></div>
     <div class="s">${esc(t.atRetireLine(p.retireAge, ''))}<b>${esc(fmt.money(s.atRetire.base))}</b></div>
-    <div class="verdict"><div class="port sm"><div class="m3d" data-frame="full" data-mood="${mood()}"><img class="m3d-fallback" src="mascot/nong-term-poster.png" alt=""></div></div><p><b>${esc(t.mascot)}</b><span id="sayResult">${esc(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}</span></p></div>`;
+    <div class="verdict"><div class="port sm"><div class="m3d" data-frame="full" data-mood="${mood()}"><img class="m3d-fallback" src="mascot/nong-term-still.webp" alt=""></div></div><p><b>${esc(t.mascot)}</b><span id="sayResult">${esc(t.verdict[mood()](last === null ? null : Math.floor(last), p.endAge))}</span></p></div>`;
 }
 function tilesHtml() {
   const s = state.summary, p = s.params;

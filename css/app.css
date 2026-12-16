@@ -83,7 +83,7 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 18px 56px; }
 .port.lg { width: 116px; height: 116px; }
 .port.sm { width: 64px; height: 64px; box-shadow: inset 0 0 0 3px #fff, 0 8px 18px -12px rgba(21,54,79,.45); }
 .port .m3d { position: absolute; left: 12.5%; right: 12.5%; top: 5%; height: 120%; }
-.port .m3d .m3d-fallback { position: absolute; left: 50%; top: 0; width: 86%; transform: translateX(-50%); transition: opacity .4s; pointer-events: none; }
+.port .m3d .m3d-fallback { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .4s; pointer-events: none; } /* rendered from the same camera as the live model */
 .port model-viewer { position: absolute; inset: 0; }
 
 /* welcome pocket (start screen) */
