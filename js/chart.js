@@ -1,7 +1,7 @@
 // Three-line projection chart on a canvas. Follows the dataviz rules:
 // 2px lines, one y axis, recessive grid, legend + direct end labels, crosshair tooltip.
 export const SERIES = ['best', 'base', 'cash'];
-export const COLORS = { best: '#e08a2e', base: '#1fa7a1', cash: '#7a6fd6' }; // Sky Pocket palette, validated (dataviz validator; contrast relief = legend labels)
+export const COLORS = { best: '#e08a2e', base: '#0552e9', cash: '#17895c' }; // ttb palette, validated 2026-12-17 (dataviz validator; contrast relief = legend labels)
 
 const INK = '#15364f', INK2 = '#5f7e93', MUTED = '#8fa7b8', GRID = 'rgba(21,54,79,0.08)', ZONE = 'rgba(31,167,161,0.07)';
 
@@ -75,7 +75,7 @@ export function drawChart(canvas, { results, params, fmt, labels, hoverAge = nul
   ctx.fillStyle = INK2; ctx.textBaseline = 'top'; ctx.font = `11px "${font}", system-ui, sans-serif`;
   ctx.textAlign = 'left'; ctx.fillText(String(aMin), x0, y1 + 8);
   ctx.textAlign = 'right'; ctx.fillText(String(aMax), x1, y1 + 8);
-  ctx.textAlign = 'center'; ctx.fillStyle = '#1fa7a1';
+  ctx.textAlign = 'center'; ctx.fillStyle = '#0552e9';
   ctx.fillText(`${labels.retireMarker} ${params.retireAge}`, Math.min(Math.max(xr, x0 + 30), x1 - 30), y1 + 8);
   ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(31,167,161,0.6)';
   ctx.beginPath(); ctx.moveTo(Math.round(xr) + 0.5, y0); ctx.lineTo(Math.round(xr) + 0.5, y1); ctx.stroke();

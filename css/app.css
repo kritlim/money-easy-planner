@@ -10,14 +10,15 @@
   --blur: blur(22px) saturate(1.35);
   --ink: #15364F; --ink-2: #3F5F76; --muted: #5F7E93; --faint: #93A9BA;
   --line: #E2ECF4; --line-strong: #CFDEEA;
-  --primary: #1FA7A1; --primary-press: #178F8A; --primary-ink: #0F6E6A; --primary-soft: #DDF5F2;
-  --mint: #DDF5F2; --mint-ink: #0F6E6A;
+  --primary: #0552E9; --primary-press: #0444C4; --primary-ink: #0F48BE; --primary-soft: #E3EEFF;
+  --accent: #F68C1C; --accent-press: #E07A10; --accent-ink: #9A4B05;
+  --mint: #E3EEFF; --mint-ink: #0F48BE; /* ttb blue tint (name kept for the markup) */
   --peach: #FFE9D8; --peach-ink: #B85C12;
-  --sky: #E3F0FB; --sky-ink: #2456A6;
+  --sky: #DFF5EA; --sky-ink: #17895C; /* soft green = the cash-only scenario */
   --butter: #FFF3C7; --butter-ink: #8A6100;
   --rose: #FFE4E8; --rose-ink: #B3263F;
   --lilac: #ECE9FF; --lilac-ink: #4A3CC7;
-  --s-best: #E08A2E; --s-base: #1FA7A1; --s-cash: #7A6FD6;
+  --s-best: #E08A2E; --s-base: #0552E9; --s-cash: #17895C;
   --r-xl: 28px; --r-lg: 24px; --r-md: 16px; --r-sm: 12px;
   --shadow: 0 1px 2px rgba(21,54,79,.05), 0 14px 36px -24px rgba(21,54,79,.28);
   --ease: cubic-bezier(.2,.8,.2,1);
@@ -66,8 +67,8 @@ main { max-width: 560px; margin: 0 auto; padding: 14px 18px 56px; }
 /* pockets */
 .card { background: var(--glass); border-radius: var(--r-lg); padding: 18px; }
 .tint { border-radius: var(--r-lg); padding: 16px 18px; }
-.tint.mint { background: rgba(221,245,242,.78); color: var(--mint-ink); } .tint.peach { background: rgba(255,233,216,.78); color: var(--peach-ink); }
-.tint.sky { background: rgba(227,240,251,.78); color: var(--sky-ink); } .tint.butter { background: rgba(255,243,199,.78); color: var(--butter-ink); }
+.tint.mint { background: rgba(227,238,255,.78); color: var(--mint-ink); } .tint.peach { background: rgba(255,233,216,.78); color: var(--peach-ink); }
+.tint.sky { background: rgba(223,245,234,.78); color: var(--sky-ink); } .tint.butter { background: rgba(255,243,199,.78); color: var(--butter-ink); }
 .tint.rose { background: rgba(255,228,232,.78); color: var(--rose-ink); } .tint.lilac { background: rgba(236,233,255,.78); color: var(--lilac-ink); }
 .badge { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 14px; font-size: 20px; flex: none; }
 .badge.mint { background: var(--mint); color: var(--mint-ink); } .badge.peach { background: var(--peach); color: var(--peach-ink); }
@@ -196,7 +197,8 @@ details.fold[open] summary::after { transform: rotate(-135deg); }
 /* the destination card, docked to the bottom on the result screen */
 #dock { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; pointer-events: none; }
 .dock-card { pointer-events: auto; max-width: 560px; margin: 0 auto; padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); background: var(--glass-strong); border-radius: var(--r-xl) var(--r-xl) 0 0; border-bottom: 0; box-shadow: 0 -10px 30px -18px rgba(21,54,79,.35), inset 0 1px 0 rgba(255,255,255,.9); }
-.dock-card .btn.big { min-height: 54px; }
+.dock-card .btn.big { min-height: 54px; background: var(--accent); }
+.dock-card .btn.big:hover { background: var(--accent-press); }
 
 /* footer */
 .foot { color: var(--muted); font-size: 12.5px; line-height: 1.5; background: var(--glass); border-radius: var(--r-lg); padding: 14px 16px; }
